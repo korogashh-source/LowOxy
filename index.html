@@ -1766,5 +1766,28 @@
 
     renderAll();
   </script>
+  <script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+  const SUPABASE_URL = 'https://opspiottvecjpdlqthhn.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_bC52RHFF3F0v7xcXhhtOxw_Dti-NHRj';
+  const BUCKET = 'pdfs';
+
+  window.lowoxyCloud = createClient(SUPABASE_URL, SUPABASE_KEY);
+  window.lowoxyBucket = BUCKET;
+
+  window.lowoxyUploadPdf = async function (songId, file) {
+    if (!navigator.onLine) {
+      throw new Error('Offline: Bitte erst verbinden.');
+    }
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = `${songId}/${Date.now()}_${safeName}`;
+    const { error } = await window.lowoxyCloud.storage
+      .from(BUCKET)
+      .upload(path, file, { contentType: 'application/pdf', upsert: false });
+    if (error) throw error;
+    return path;
+  };
+</script>
 </body>
 </html>
