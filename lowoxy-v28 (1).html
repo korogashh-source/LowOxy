@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LowOxy (v28)</title>
+  <style>
+    :root {
+      --bg: #080b10;
+      --panel: #11161f;
+      --panel-2: #18202d;
+      --panel-glass: rgba(17, 22, 31, 0.84);
+      --text: #eef2f7;
+      --muted: #8b9bb4;
+      --cyan: #22d3ee;
+      --cyan-soft: rgba(34, 211, 238, 0.14);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.16);
+      --amber: #f59e0b;
+      --border: #243044;
+      --ok: #34d399;
+      --danger: #fb7185;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-top: calc(106px + env(safe-area-inset-top, 0px));
+    }
+
+    /* ===== FLOATING 6-BUTTON HEADER (AUTO-HIDE ON SCROLL) ===== */
+    .floating-header-wrap {
+      position: fixed;
+      top: 10px;
+      left: 0;
+      right: 0;
+      z-index: 120;
+      display: flex;
+      justify-content: center;
+      padding: 0 10px;
+      pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .floating-header-wrap.header-hidden {
+      transform: translateY(-130%);
+      opacity: 0;
+    }
+
+    .floating-dock {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 780px;
+      display: grid;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 20px;
+      background: var(--panel-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .dock-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px;
+    }
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .brand-logo {
+      font-size: 1.02rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #ffffff 0%, #67e8f9 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+    .brand-wave { color: var(--cyan); display: flex; align-items: center; }
+    .sync-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--ok); flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+    }
+    .sync-dot.err { background: var(--danger); box-shadow: 0 0 8px rgba(251, 113, 133, 0.7); }
+    .sync-dot.off { background: var(--amber); box-shadow: none; }
+
+    .dock-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dock-nav-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(24, 32, 45, 0.75);
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      min-width: 0;
+    }
+    .nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .nav-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .nav-btn.active {
+      background: var(--cyan-soft);
+      border-color: rgba(34, 211, 238, 0.65);
+      color: #e0f9ff;
+    }
+    .nav-btn.violet-active {
+      background: var(--violet-soft);
+      border-color: rgba(167, 139, 250, 0.65);
+      color: #f3e8ff;
+    }
+    .nav-btn.save-btn {
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #a7f3d0;
+    }
+    .nav-btn.save-btn:active { background: rgba(52, 211, 153, 0.2); }
+
+    /* ===== PROFILE & SETTINGS POPOVER ===== */
+    .profile-menu {
+      position: fixed;
+      top: 104px;
+      left: 12px;
+      z-index: 130;
+      width: min(310px, calc(100vw - 24px));
+      background: #131924;
+      border: 1px solid #2b384e;
+      border-radius: 18px;
+      padding: 10px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+      display: none;
+      gap: 6px;
+      max-height: calc(100vh - 124px);
+      overflow-y: auto;
+    }
+    .profile-menu.open { display: grid; }
+    .profile-menu-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+      padding: 2px 6px;
+      font-weight: 800;
+    }
+    .profile-menu-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .profile-menu-btn:hover { background: var(--panel-2); }
+    .profile-menu-btn.active {
+      background: var(--cyan-soft);
+      border-color: rgba(34, 211, 238, 0.45);
+      color: var(--cyan);
+    }
+    .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
+    .submenu-card {
+      background: #0d121a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px;
+      display: grid;
+      gap: 7px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* ===== GENERAL CONTROLS ===== */
+    button, input, select, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--cyan); color: #061018; border-color: transparent; }
+    button.violet { background: var(--violet); color: #0d081a; border-color: transparent; }
+    button.danger { background: #3b1720; color: #fecdd3; border-color: #7f1d1d; }
+    button.ghost { background: transparent; border-color: var(--border); color: var(--muted); }
+    .sub { color: var(--muted); font-size: 0.82rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .status { font-size: 0.82rem; color: var(--ok); }
+
+    /* ===== LAYOUT & VIEWS ===== */
+    .layout {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 12px 56px;
+      display: grid;
+      gap: 12px;
+    }
+    .view-pane { display: none; gap: 12px; }
+    .view-pane.active { display: grid; }
+
+    .setlist-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 4px;
+    }
+    .setlist-label {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    #songList { display: grid; gap: 8px; position: relative; }
+    .song-row-wrap { display: grid; gap: 8px; }
+
+    .song-item {
+      width: 100%;
+      text-align: left;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .song-item.active {
+      border-color: rgba(34, 211, 238, 0.75);
+      background: #141c28;
+      box-shadow: inset 3px 0 0 var(--cyan), 0 8px 22px rgba(0, 0, 0, 0.3);
+    }
+    .song-item.touch-dragging {
+      opacity: 0.92;
+      border-color: var(--violet);
+      background: #1c2436;
+      z-index: 20;
+      position: relative;
+    }
+    .song-item.drag-over { border-top: 2px solid var(--cyan); }
+
+    .song-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .song-idx {
+      font-size: 0.85rem; font-weight: 700; color: var(--muted);
+      width: 22px; text-align: center; flex-shrink: 0; font-variant-numeric: tabular-nums;
+    }
+    .song-info { min-width: 0; flex: 1; }
+    .song-title { font-weight: 700; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .song-meta-line { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .inst-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .inst-badge {
+      font-size: 0.69rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      background: rgba(34, 211, 238, 0.12); color: #7dd3fc; border: 1px solid rgba(34, 211, 238, 0.28);
+    }
+    .inst-badge.synth {
+      background: rgba(167, 139, 250, 0.14); color: #d8b4fe; border-color: rgba(167, 139, 250, 0.3);
+    }
+    .drag-handle {
+      color: var(--muted); font-size: 1.15rem; padding: 8px 6px; border-radius: 8px;
+      cursor: grab; touch-action: none; user-select: none; flex-shrink: 0;
+    }
+
+    /* ===== INLINE ACCORDION & EDITOR ===== */
+    .song-accordion {
+      background: var(--panel);
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      border-radius: 16px;
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
+    textarea { width: 100%; min-height: 92px; resize: vertical; }
+
+    details.collapsible-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    details.collapsible-card > summary {
+      list-style: none; cursor: pointer; padding: 12px 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(24, 32, 45, 0.7); user-select: none;
+    }
+    details.collapsible-card > summary::-webkit-details-marker { display: none; }
+    details.collapsible-card > summary::after { content: "▾"; color: var(--cyan); }
+    details.collapsible-card:not([open]) > summary::after { transform: rotate(-90deg); }
+    .collapsible-body { padding: 13px; border-top: 1px solid var(--border); display: grid; gap: 12px; }
+
+    .chip-section-title {
+      font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); font-weight: 700; margin-bottom: 6px;
+    }
+    .chip-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .inst-chip {
+      padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--muted); font-size: 0.82rem; font-weight: 600;
+    }
+    .inst-chip.selected { background: var(--cyan-soft); border-color: var(--cyan); color: #e0f9ff; }
+    .inst-chip.synth.selected { background: var(--violet-soft); border-color: var(--violet); color: #f3e8ff; }
+
+    .inst-note-card {
+      background: #0d121a; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; display: grid; gap: 8px;
+    }
+    .inst-note-card.synth { border-color: rgba(167, 139, 250, 0.35); }
+    .inst-note-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.85rem; font-weight: 700; color: var(--cyan);
+    }
+    .inst-note-card.synth .inst-note-hdr { color: var(--violet); }
+    .inst-note-card input { background: var(--panel); font-size: 0.86rem; }
+    .inst-note-card textarea { min-height: 64px; background: var(--panel); font-size: 0.85rem; }
+
+    button.danger.hold-btn { position: relative; overflow: hidden; user-select: none; touch-action: none; }
+    button.danger.hold-btn .hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: rgba(239, 68, 68, 0.45); pointer-events: none; }
+    button.danger.hold-btn .hold-label { position: relative; z-index: 1; }
+    .delete-confirm-box {
+      background: #231017; border: 1px solid #9f1239; border-radius: 12px;
+      padding: 10px 12px; display: grid; gap: 8px;
+    }
+
+    .pdf-list { display: grid; gap: 8px; }
+    .pdf-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .pdf-tag { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: var(--violet-soft); color: var(--violet); font-weight: 700; }
+    .badge { font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; background: var(--panel); color: var(--muted); }
+
+    /* ===== FULLSCREEN FOCUS MODE + RIG & TUNING DASHBOARD ===== */
+    .fullscreen-overlay {
+      display: none; position: fixed; inset: 0; background: #06080c; z-index: 90; flex-direction: column;
+    }
+    .fullscreen-overlay.open { display: flex; padding-top: 106px; }
+
+    #songList.spacing-compact { gap: 4px; }
+    #songList.spacing-compact .song-item { padding: 8px 10px; border-radius: 12px; }
+    #songList.spacing-comfortable { gap: 8px; }
+    #songList.spacing-spacious { gap: 14px; }
+    #songList.spacing-spacious .song-item { padding: 15px 14px; border-radius: 16px; }
+
+
+    .fs-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 14px; background: rgba(17, 22, 31, 0.94); border-bottom: 1px solid var(--border);
+    }
+    .fs-hero {
+      padding: 12px 14px; background: #0c1018; border-bottom: 1px solid var(--border); display: grid; gap: 10px;
+    }
+    .fs-song-title-box {
+      text-align: center; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border);
+    }
+    .fs-song-title-box h2 { margin: 0; font-size: 1.35rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    .fs-stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .fs-stat-row.two-cols { grid-template-columns: repeat(2, 1fr); }
+    .fs-stat-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center;
+    }
+    .fs-stat-card.cyan { border-color: rgba(34, 211, 238, 0.45); background: linear-gradient(180deg, rgba(34,211,238,0.12), var(--panel)); }
+    .fs-stat-card.violet { border-color: rgba(167, 139, 250, 0.45); background: linear-gradient(180deg, rgba(167,139,250,0.12), var(--panel)); }
+    .fs-stat-lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+    .fs-stat-val { font-size: 1.05rem; font-weight: 800; margin-top: 3px; }
+
+    .fs-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; background: #0f141d; border-bottom: 1px solid var(--border); }
+    .fs-pdf-actions { margin-left: auto; display: inline-flex; gap: 5px; }
+    .fs-mini-btn { padding: 4px 8px; font-size: 0.74rem; border-radius: 8px; }
+    .fs-tab-btn.active { background: var(--cyan); color: #061018; border-color: transparent; }
+
+    .fs-focus-pane { display: flex; flex-direction: column; overflow: hidden; flex: 1; }
+    .fs-viewer { flex: 1; overflow: auto; padding: 12px; display: grid; gap: 12px; align-content: start; background: #080b10; }
+    .fs-viewer canvas { width: 100%; height: auto; background: #fff; border-radius: 6px; display: block; }
+    .fs-fallback { padding: 18px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; color: var(--muted); }
+    .fs-note-strip { padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--border); display: grid; gap: 6px; }
+
+    .fs-dashboard-pane { display: none; flex: 1; overflow: auto; padding: 14px; gap: 12px; align-content: start; background: #080b10; }
+    .fs-dashboard-pane.active { display: grid; }
+    .fs-focus-pane.hidden { display: none; }
+
+    .dash-section-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--cyan); font-weight: 800; margin: 0; }
+    .dash-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 13px; display: grid; gap: 8px; }
+    .dash-card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .icon-action-btn {
+      width: 22px; height: 22px; border-radius: 6px; padding: 0;
+      display: grid; place-items: center; font-size: 0.76rem; font-weight: 800;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    }
+    .icon-action-btn.plus { border-color: rgba(34, 211, 238, 0.5); color: var(--cyan); }
+    .icon-action-btn.remove { border-color: rgba(251, 113, 133, 0.45); color: var(--danger); }
+
+    .add-inst-popover {
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 8px;
+      border-radius: 10px; background: #0d121a; border: 1px dashed rgba(34, 211, 238, 0.45);
+    }
+
+    .dash-tuning-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .dash-tuning-pill { background: #0d121a; border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .dash-tuning-pill .lbl { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .dash-tuning-pill .val { font-size: 1.05rem; font-weight: 800; color: var(--cyan); margin-top: 4px; letter-spacing: 0.06em; }
+
+    .fs-bottom-nav {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; background: #0d121a; border-top: 1px solid var(--border);
+    }
+
+    /* ===== DEDICATED TAB GENERATOR VIEW ===== */
+    .tabgen-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: grid; gap: 12px; }
+    .sg-shell { display: grid; gap: 10px; }
+    .sg-toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .sg-steps-bar { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; }
+    .sg-step-pill {
+      padding: 6px 3px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0d121a; color: var(--muted); font-family: ui-monospace, monospace; font-size: 0.76rem;
+      display: grid; gap: 2px; text-align: center;
+    }
+    .sg-step-pill span { color: var(--cyan); font-weight: 800; min-height: 1em; }
+    .sg-step-pill.active { background: #2a1019; border-color: var(--danger); color: #fff; }
+    .sg-board { background: #0e141f; border: 1px solid #2b374d; border-radius: 10px; padding: 8px; overflow-x: auto; }
+    .sg-board-grid { display: grid; gap: 5px; min-width: 560px; }
+    .sg-board-hdr, .sg-string-row { display: grid; grid-template-columns: 32px 38px repeat(12, 1fr); gap: 4px; align-items: center; }
+    .sg-board-hdr { font-size: 0.7rem; color: var(--muted); text-align: center; font-weight: 700; }
+    .sg-s-lbl { font-family: ui-monospace, monospace; font-weight: 800; color: var(--cyan); text-align: center; }
+    .sg-fret-btn { height: 28px; border-radius: 999px; border: 1px solid rgba(148,163,184,0.25); background: #161d2b; font-size: 0.75rem; padding: 0; }
+    .sg-fret-btn.open { border: 2px solid #eab308; color: #fef08a; }
+    .sg-fret-btn.selected { background: #e11d48; border-color: #fda4af; color: #fff; }
+    .sg-len-btn.active { background: var(--cyan); color: #061018; border-color: var(--cyan); }
+    .tab-gen-output {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem; white-space: pre; overflow-x: auto; min-height: 170px; background: #080b10;
+    }
+
+    /* ===== COHESIVE INSTRUMENT COLOR SYSTEM ===== */
+    .inst-badge, .inst-chip, .pdf-tag, .dash-section-title, .inst-note-hdr, .dash-tuning-pill .val {
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .inst-badge.inst-bass, .inst-chip.inst-bass.selected, .pdf-tag.inst-bass {
+      background: rgba(34, 211, 238, 0.16); color: #67e8f9; border-color: rgba(34, 211, 238, 0.55);
+    }
+    .inst-badge.inst-synth, .inst-chip.inst-synth.selected, .pdf-tag.inst-synth {
+      background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.55);
+    }
+    .inst-badge.inst-guitar, .inst-chip.inst-guitar.selected, .pdf-tag.inst-guitar {
+      background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.55);
+    }
+    .inst-badge.inst-vocal, .inst-chip.inst-vocal.selected, .pdf-tag.inst-vocal {
+      background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.55);
+    }
+    .inst-badge.inst-drum, .inst-chip.inst-drum.selected, .pdf-tag.inst-drum {
+      background: rgba(217, 119, 6, 0.22); color: #fdba74; border-color: rgba(234, 88, 12, 0.58);
+    }
+    .dash-card.inst-bass, .inst-note-card.inst-bass { border-color: rgba(34, 211, 238, 0.45); }
+    .dash-card.inst-synth, .inst-note-card.inst-synth { border-color: rgba(167, 139, 250, 0.48); }
+    .dash-card.inst-guitar, .inst-note-card.inst-guitar { border-color: rgba(245, 158, 11, 0.48); }
+    .dash-card.inst-vocal, .inst-note-card.inst-vocal { border-color: rgba(52, 211, 153, 0.45); }
+    .dash-card.inst-drum, .inst-note-card.inst-drum { border-color: rgba(234, 88, 12, 0.52); }
+
+    .dash-section-title.inst-bass, .inst-note-card.inst-bass .inst-note-hdr, .dash-tuning-pill.inst-bass .val { color: #22d3ee; }
+    .dash-section-title.inst-synth, .inst-note-card.inst-synth .inst-note-hdr, .dash-tuning-pill.inst-synth .val { color: #a78bfa; }
+    .dash-section-title.inst-guitar, .inst-note-card.inst-guitar .inst-note-hdr, .dash-tuning-pill.inst-guitar .val { color: #f59e0b; }
+    .dash-section-title.inst-vocal, .inst-note-card.inst-vocal .inst-note-hdr, .dash-tuning-pill.inst-vocal .val { color: #34d399; }
+    .dash-section-title.inst-drum, .inst-note-card.inst-drum .inst-note-hdr, .dash-tuning-pill.inst-drum .val { color: #fb923c; }
+
+
+    /* ===== FOCUS & RIG COLOR ACCENTS + PDF INLINE CONFIRM ===== */
+    .fs-stat-card.inst-bass, .dash-card.inst-bass.tuning-card { border-color: rgba(34, 211, 238, 0.55); background: linear-gradient(180deg, rgba(34,211,238,0.14), var(--panel)); }
+    .fs-stat-card.inst-synth, .dash-card.inst-synth.tuning-card { border-color: rgba(167, 139, 250, 0.55); background: linear-gradient(180deg, rgba(167,139,250,0.16), var(--panel)); }
+    .fs-stat-card.inst-guitar, .dash-card.inst-guitar.tuning-card { border-color: rgba(245, 158, 11, 0.55); background: linear-gradient(180deg, rgba(245,158,11,0.16), var(--panel)); }
+    .fs-stat-card.inst-vocal, .dash-card.inst-vocal.tuning-card { border-color: rgba(52, 211, 153, 0.55); background: linear-gradient(180deg, rgba(52,211,153,0.14), var(--panel)); }
+    .fs-stat-card.inst-drum, .dash-card.inst-drum.tuning-card { border-color: rgba(234, 88, 12, 0.6); background: linear-gradient(180deg, rgba(234,88,12,0.16), var(--panel)); }
+
+    .fs-stat-card.inst-bass .fs-stat-val { color: #67e8f9; }
+    .fs-stat-card.inst-synth .fs-stat-val { color: #ddd6fe; }
+    .fs-stat-card.inst-guitar .fs-stat-val { color: #fcd34d; }
+    .fs-stat-card.inst-vocal .fs-stat-val { color: #6ee7b7; }
+    .fs-stat-card.inst-drum .fs-stat-val { color: #fdba74; }
+
+    .fs-tab-btn.active.inst-bass { background: #22d3ee; color: #061018; border-color: transparent; }
+    .fs-tab-btn.active.inst-synth { background: #a78bfa; color: #0d081a; border-color: transparent; }
+    .fs-tab-btn.active.inst-guitar { background: #f59e0b; color: #140d02; border-color: transparent; }
+    .fs-tab-btn.active.inst-vocal { background: #34d399; color: #051811; border-color: transparent; }
+    .fs-tab-btn.active.inst-drum { background: #fb923c; color: #190b02; border-color: transparent; }
+
+    .pdf-confirm-box {
+      width: 100%;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #231017;
+      border: 1px solid #9f1239;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: #fecdd3;
+    }
+    .pdf-undo-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #172030;
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      font-size: 0.8rem;
+      color: #e0f9ff;
+    }
+
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <!-- FLOATING 6-BUTTON HEADER (AUTO-HIDE ON SCROLL) -->
+  <div id="floatingHeaderWrap" class="floating-header-wrap">
+    <div class="floating-dock">
+      <div class="dock-top-row">
+        <div class="brand-wrap">
+          <span class="brand-logo">LowOxy</span>
+          <span class="brand-wave" aria-hidden="true">
+            <svg width="18" height="13" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 7 5 7 7.5 2 11.5 12 14 7 19 7"></polyline>
+            </svg>
+          </span>
+          <span id="syncDot" class="sync-dot" title="Status"></span>
+        </div>
+        <div id="dockMeta" class="dock-meta">Marty · –</div>
+      </div>
+
+      <nav class="dock-nav-grid" aria-label="Hauptnavigation">
+        <button type="button" id="navProfile" class="nav-btn" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          <span id="navProfileLabel">Marty</span>
+        </button>
+        <button type="button" id="navPlaylist" class="nav-btn active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1.5"/><circle cx="4" cy="12" r="1.5"/><circle cx="4" cy="18" r="1.5"/></svg>
+          <span>Playlist</span>
+        </button>
+        <button type="button" id="navFocus" class="nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
+          <span>Focus</span>
+        </button>
+        <button type="button" id="navRig" class="nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span>Rig</span>
+        </button>
+        <button type="button" id="navTabGen" class="nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+          <span>Tab Gen</span>
+        </button>
+        <button type="button" id="navSave" class="nav-btn save-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>Speichern</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- PROFILE + SUBMENU EINSTELLUNGEN POPOVER -->
+  <div id="profileMenu" class="profile-menu" role="menu">
+    <div class="profile-menu-title">Band-Profil wechseln</div>
+    <div id="profileMenuList" style="display:grid; gap:3px;"></div>
+    <div class="menu-divider"></div>
+    <div class="profile-menu-title">Einstellungen</div>
+    <div class="submenu-card">
+      <div class="row">
+        <button id="btnExport" type="button" style="flex:1; padding:7px 9px; font-size:0.8rem;">JSON Download</button>
+        <button id="btnImport" type="button" style="flex:1; padding:7px 9px; font-size:0.8rem;">JSON Upload</button>
+        <input id="importFile" type="file" accept=".json" hidden />
+      </div>
+      <label class="toggle-row">
+        <span>Auto-Hide Kopfzeile beim Scrollen</span>
+        <input id="optAutoHide" type="checkbox" checked />
+      </label>
+      <label class="toggle-row">
+        <span>Kompakte Song-Badges</span>
+        <input id="optCompactBadges" type="checkbox" />
+      </label>
+      <label class="toggle-row">
+        <span>Listenabstand</span>
+        <select id="optListSpacing" style="padding:5px 8px; font-size:0.78rem;">
+          <option value="compact">Kompakt</option>
+          <option value="comfortable">Normal</option>
+          <option value="spacious">Luftig</option>
+        </select>
+      </label>
+      <div class="row" style="justify-content:space-between;">
+        <button id="btnExportSeq" type="button" style="flex:1; padding:6px 8px; font-size:0.76rem;">Seq-Backup JSON</button>
+        <span id="pdfCacheInfo" class="sub" style="font-size:0.72rem;">PDFs: –</span>
+      </div>
+      <div id="settingsStatus" class="sub" style="font-size:0.75rem;">Lokal + Supabase Sync aktiv</div>
+    </div>
+  </div>
+
+  <div id="envBanner" style="display:none; max-width:780px; margin:0 auto 10px; background:#3b1720; color:#fecdd3; border:1px solid #7f1d1d; border-radius:12px; padding:10px 14px; font-size:0.84rem;"></div>
+
+  <main class="layout">
+    <!-- VIEW 1: PLAYLIST -->
+    <section id="viewPlaylist" class="view-pane active">
+      <div class="setlist-toolbar">
+        <span id="setlistHeading" class="setlist-label">Setlist · Profil: Marty</span>
+        <div class="row">
+          <button type="button" id="btnAddSong" class="primary" style="padding:6px 12px; font-size:0.82rem;">+ Song</button>
+        </div>
+      </div>
+
+      <div id="saveStatus" class="status" style="padding:0 4px; min-height:1.1em;"></div>
+      <div id="songList"></div>
+
+      <!-- EDITOR MODULES (mounted inside expanded song accordion) -->
+      <div id="editorRest" style="display:none; gap:10px;">
+        <details class="collapsible-card" open>
+          <summary id="myInstSummary">Meine Instrumente & Notizen</summary>
+          <div class="collapsible-body">
+            <div>
+              <div class="chip-section-title">Instrumente (Mehrfachauswahl)</div>
+              <div id="chipsBase" class="chip-grid"></div>
+            </div>
+            <div>
+              <div class="chip-section-title">Synths</div>
+              <div id="chipsSynth" class="chip-grid"></div>
+            </div>
+            <div id="activeInstNotesWrap" style="display:grid; gap:8px; margin-top:4px;"></div>
+          </div>
+        </details>
+
+        <details class="collapsible-card">
+          <summary>Song-Details</summary>
+          <div class="collapsible-body grid-2">
+            <label>Titel <input id="fTitle" /></label>
+            <label>Artist <input id="fArtist" /></label>
+            <label>BPM <input id="fBpm" type="number" /></label>
+            <label>Bass Tuning <input id="fTuning" placeholder="z. B. E A D G, Drop D, C G C F" /></label>
+            <label>Rhythm Guitar Tuning <input id="fRhythmTuning" placeholder="z. B. E A D G B E, Drop C" /></label>
+            <label>Lead Guitar Tuning <input id="fLeadTuning" placeholder="z. B. E A D G B E, Drop C" /></label>
+            <label>Synth Tuning / Hinweis <input id="fSynthTuning" /></label>
+          </div>
+        </details>
+
+        <details id="pdfCard" class="collapsible-card">
+          <summary id="pdfSummary">PDFs pro Song</summary>
+          <div class="collapsible-body">
+            <div class="row" style="justify-content:space-between;">
+              <select id="pdfCategory">
+                <option value="Bass">Bass</option>
+                <option value="Rhythm Guitar">Rhythm Guitar</option>
+                <option value="Lead Guitar">Lead Guitar</option>
+                <option value="Synth">Synth</option>
+                <option value="Text">Text</option>
+                <option value="Drums">Drums</option>
+                <option value="Sonstiges">Sonstiges</option>
+              </select>
+              <input id="pdfLabel" placeholder="Optionaler Titel" style="flex:1; min-width:120px;" />
+              <label class="row" style="color:var(--cyan); cursor:pointer; background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:8px 10px; font-weight:700;">
+                + PDF
+                <input id="pdfInput" type="file" accept="application/pdf" hidden />
+              </label>
+            </div>
+            <div id="pdfFeedback" class="sub"></div>
+            <div id="pdfList" class="pdf-list"></div>
+          </div>
+        </details>
+
+        <details class="collapsible-card">
+          <summary>Allgemeine Notizen (Profil)</summary>
+          <div class="collapsible-body grid-2">
+            <label>Tab-Notizen <textarea id="nTab" placeholder="Einsätze, Slides, Pausen..."></textarea></label>
+            <label>Sound-/Gear-Notizen <textarea id="nGear" placeholder="Snapshots, Filter-Sweeps..."></textarea></label>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- VIEW 2: DEDICATED STEP TAB GENERATOR -->
+    <section id="viewTabGen" class="view-pane">
+      <div class="tabgen-card">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <div style="font-weight:800; font-size:1.05rem;">Step-Tab-Generator</div>
+            <div id="tgSongSubtitle" class="sub">Song: –</div>
+          </div>
+          <button type="button" id="btnBackToPlaylist" class="ghost">← Zur Playlist</button>
+        </div>
+
+        <div class="sg-shell">
+          <div class="sg-toolbar">
+            <div class="row">
+              <select id="tgInstrument">
+                <option value="bass">Bass</option>
+                <option value="guitar">Gitarre</option>
+              </select>
+              <select id="tgSection">
+                <option value="Intro">Intro</option>
+                <option value="Verse">Verse</option>
+                <option value="Chorus">Chorus</option>
+                <option value="Bridge">Bridge</option>
+                <option value="Solo">Solo</option>
+                <option value="Outro">Outro</option>
+              </select>
+              <input id="tgStrings" style="width:105px" placeholder="G|D|A|E" />
+            </div>
+            <div class="row">
+              <div class="row" id="stepLenGroup">
+                <button type="button" class="sg-len-btn" data-steps="4">4</button>
+                <button type="button" class="sg-len-btn" data-steps="8">8</button>
+                <button type="button" class="sg-len-btn active" data-steps="16">16</button>
+              </div>
+              <div class="row" id="barMultGroup">
+                <button type="button" class="sg-len-btn sg-mult-btn active" data-mult="1">1x</button>
+                <button type="button" class="sg-len-btn sg-mult-btn" data-mult="2">2x</button>
+                <button type="button" class="sg-len-btn sg-mult-btn" data-mult="4">4x</button>
+              </div>
+              <button id="sgClearStep" type="button">Step leer</button>
+              <button id="tgClearSection" type="button" class="danger">Abschnitt leer</button>
+              <button id="tgGenerate" type="button" class="violet">Erzeugen</button>
+            </div>
+          </div>
+          <div id="sgStepsBar" class="sg-steps-bar"></div>
+          <div class="sg-board"><div id="sgBoardGrid" class="sg-board-grid"></div></div>
+          <textarea id="tgOutput" class="tab-gen-output" spellcheck="false" placeholder="Erzeugte Tabs..."></textarea>
+          <div class="row">
+            <button id="tgUndo" type="button">↩ Zurück</button>
+            <button id="tgDeleteAll" type="button" class="danger">Tabs löschen</button>
+            <button id="tgCopy" type="button">Kopieren</button>
+            <button id="tgSaveToSong" type="button" class="primary">Tabs speichern</button>
+            <span id="tgStatus" class="status"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FULLSCREEN FOCUS MODE + RIG & TUNING DASHBOARD -->
+  <div id="fsOverlay" class="fullscreen-overlay">
+    <div class="fs-bar">
+      </div>
+
+    <div class="fs-hero">
+      <div class="fs-song-title-box">
+        <h2 id="fsTitle">Song</h2>
+        <div id="fsArtistMeta" class="sub"></div>
+      </div>
+      <div id="fsStatRow" class="fs-stat-row"></div>
+    </div>
+
+    <!-- PANE 1: FOCUS VIEW (PDF / TABS) -->
+    <div id="fsFocusPane" class="fs-focus-pane">
+      <div id="fsTabs" class="fs-tabs"></div>
+      <div id="fsViewer" class="fs-viewer"></div>
+      <div class="fs-note-strip">
+        <div class="row" style="justify-content:space-between;">
+          <strong id="fsNoteLabel" style="font-size:0.8rem; color:var(--cyan);">Persönliche Notiz</strong>
+          <button type="button" id="btnFsSave" class="primary" style="padding:5px 10px; font-size:0.78rem;">Notiz speichern</button>
+        </div>
+        <textarea id="fsTabNotes" style="min-height:56px;" placeholder="Einsätze, Pausen, Slides..."></textarea>
+      </div>
+    </div>
+
+    <!-- PANE 2: UNIFIED RIG & TUNING DASHBOARD -->
+    <div id="fsDashboardPane" class="fs-dashboard-pane"></div>
+
+    <div class="fs-bottom-nav">
+      <button type="button" id="btnPrevSong" class="ghost">◀ Prev Song</button>
+      <button type="button" id="btnNextSong" class="primary">Next Song ▶</button>
+    </div>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const PROFILES = ["Marty", "Elena", "Phil", "Romä"];
+
+    const INSTRUMENTS = [
+      { id: "bass", label: "Bass", type: "base" },
+      { id: "rhythm_guitar", label: "Rhythm Guitar", type: "base" },
+      { id: "lead_guitar", label: "Lead Guitar", type: "base" },
+      { id: "vocal", label: "Vocal", type: "base" },
+      { id: "drum", label: "Drum", type: "base" },
+      { id: "korg_monologue", label: "Korg Monologue", type: "synth" },
+      { id: "korg_volca_keys", label: "Korg Volca Keys", type: "synth" },
+      { id: "korg_volca_fm2", label: "Korg Volca FM2", type: "synth" },
+      { id: "microfreak", label: "MicroFreak", type: "synth" },
+      { id: "roland_vr09", label: "Roland VR-09", type: "synth" },
+      { id: "digitakt2", label: "Digitakt II", type: "synth" }
+    ];
+
+    const SEED_SONGS = [
+      { id: "smooth-criminal", title: "Smooth Criminal", artist: "Alien Ant Farm", bpm: 124, tuning: "E A D G", rhythmTuning: "E A D G B E", leadTuning: "E A D G B E", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "", profileInstruments: { marty: ["bass"] } },
+      { id: "my-generation", title: "My Generation", artist: "Limp Bizkit", bpm: 105, tuning: "C F# B E", rhythmTuning: "Drop C", leadTuning: "Drop C", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "C F# B E G# C#", profileInstruments: { marty: ["bass"] } },
+      { id: "aerials", title: "Aerials", artist: "System Of A Down", bpm: 79, tuning: "C G C F", rhythmTuning: "Drop C", leadTuning: "Drop C", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "", profileInstruments: { marty: ["bass"] } },
+      { id: "lost-art", title: "The Lost Art of Keeping a Secret", artist: "Queens of the Stone Age", bpm: 110, tuning: "C F A# D#", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "", profileInstruments: { marty: ["bass"] } },
+      { id: "down-in-the-past", title: "Down in the Past", artist: "Mando Diao", bpm: 106, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "", profileInstruments: { marty: ["bass"] } },
+      { id: "sultans-of-swing", title: "Sultans of Swing", artist: "Dire Straits", bpm: 148, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "", profileInstruments: { marty: ["bass"] } },
+      { id: "noise-in-my-head", title: "Noise in my Head", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "joker-and-the-thief", title: "Joker and the Thief", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "heart-shaped-box", title: "Heart-Shaped Box", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "sailor", title: "Sailor", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "open-your-eyes", title: "Open your Eyes", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "my-new-guitar", title: "My new Guitar", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "one-step-closer", title: "One Step Closer", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "the-most", title: "The Most", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "postcard", title: "Postcard", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "piece-of-my-heart", title: "Piece of my Heart", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "hate-to-say", title: "Hate to say I told you so", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "la-vida-logga", title: "La Vida Logga", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" },
+      { id: "beat-the-bastards", title: "Beat the Bastards", artist: "Low Oxygen", bpm: null, tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "" }
+    ];
+
+    const STORAGE_KEY = "groovevault_low_oxygen_v1";
+    let state = loadState();
+    if (!PROFILES.includes(state.member)) state.member = PROFILES[0];
+    state.settings = Object.assign({ autoHideHeader: true, compactBadges: false, listSpacing: "comfortable" }, state.settings || {});
+
+    let currentView = "playlist"; // "playlist" | "tabgen"
+    let currentId = state.songs[0]?.id || null;
+    let expandedId = null;
+    let currentPdfId = null;
+    let fsMode = "focus"; // "focus" | "dashboard"
+    let openAddPickerForCard = null;
+    let db = null;
+    let idbBlocked = false;
+    const memoryPdfBlobs = new Map();
+    let pdfScale = 1.35;
+    let activeBlobUrl = null;
+    let lastTapTime = 0;
+    let lastTapSongId = null;
+
+
+    function instrumentColorClass(instOrCat) {
+      const k = String(instOrCat || "").toLowerCase();
+      if (k.includes("bass")) return "inst-bass";
+      if (k.includes("guitar")) return "inst-guitar";
+      if (k.includes("vocal")) return "inst-vocal";
+      if (k.includes("drum")) return "inst-drum";
+      if (k.includes("synth") || k.includes("monologue") || k.includes("volca") || k.includes("microfreak") || k.includes("roland") || k.includes("digitakt")) return "inst-synth";
+      return "inst-bass";
+    }
+
+    // Smartphone Back-Button Guard (close menus/overlays/views before browser back)
+    let suppressNextPopstate = false;
+    function pushAppHistoryState(tag) {
+      try {
+        history.pushState({ lowoxy: true, tag, t: Date.now() }, "", location.href);
+      } catch {}
+    }
+    (function initBackGuard() {
+      try {
+        if (!history.state || !history.state.lowoxy) {
+          history.replaceState({ lowoxy: true, tag: "init" }, "", location.href);
+          history.pushState({ lowoxy: true, tag: "guard" }, "", location.href);
+        }
+      } catch {}
+      window.addEventListener("popstate", () => {
+        if (suppressNextPopstate) { suppressNextPopstate = false; return; }
+        const menu = document.getElementById("profileMenu");
+        if (menu && menu.classList.contains("open")) {
+          menu.classList.remove("open");
+          document.getElementById("navProfile").setAttribute("aria-expanded", "false");
+          updateHeaderNavState();
+          pushAppHistoryState("menu-closed");
+          return;
+        }
+        const delBox = document.getElementById("deleteConfirmBox");
+        if (delBox && delBox.style.display !== "none") {
+          delBox.style.display = "none";
+          pushAppHistoryState("delete-closed");
+          return;
+        }
+        const fsOpen = document.getElementById("fsOverlay").classList.contains("open");
+        if (fsOpen) {
+          setView("playlist");
+          pushAppHistoryState("fs-closed");
+          return;
+        }
+        if (currentView !== "playlist") {
+          setView("playlist");
+          pushAppHistoryState("tabgen-closed");
+          return;
+        }
+        if (expandedId) {
+          expandedId = null;
+          renderList();
+          pushAppHistoryState("acc-closed");
+          return;
+        }
+        pushAppHistoryState("stay-playlist");
+      });
+    })();
+
+    // Horizontal swipe between Playlist -> Focus -> Rig -> Tab Gen
+    (function initSwipeViews() {
+      const ORDER = ["playlist", "focus", "rig", "tabgen"];
+      let startX = 0, startY = 0, tracking = false;
+      function getCurrentRoute() {
+        const fsOpen = document.getElementById("fsOverlay").classList.contains("open");
+        if (fsOpen) return fsMode === "dashboard" ? "rig" : "focus";
+        return currentView === "tabgen" ? "tabgen" : "playlist";
+      }
+      function goRoute(route) {
+        if (route === "playlist") setView("playlist");
+        else if (route === "tabgen") setView("tabgen");
+        else if (route === "focus") openFullscreen("focus");
+        else if (route === "rig") openFullscreen("dashboard");
+        pushAppHistoryState("swipe-" + route);
+      }
+      document.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        const t = e.target;
+        if (t.closest("input, textarea, select, .drag-handle, .sg-board, .fs-viewer")) { tracking = false; return; }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+      document.addEventListener("touchend", (e) => {
+        if (!tracking || !e.changedTouches.length) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) < 75 || Math.abs(dx) < Math.abs(dy) * 1.45) return;
+        const cur = getCurrentRoute();
+        const idx = ORDER.indexOf(cur);
+        if (idx < 0) return;
+        const nextIdx = dx < 0 ? Math.min(ORDER.length - 1, idx + 1) : Math.max(0, idx - 1);
+        if (nextIdx !== idx) goRoute(ORDER[nextIdx]);
+      }, { passive: true });
+    })();
+
+    function profileKey(name) { return (name || state.member || "marty").trim().toLowerCase(); }
+    function escapeHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function migrateInstrumentId(id) {
+      if (id === "guitar1") return "rhythm_guitar";
+      if (id === "guitar2") return "lead_guitar";
+      return id;
+    }
+
+    function getSongProfileInstruments(song, profName) {
+      const pKey = profileKey(profName);
+      if (!song.profileInstruments) song.profileInstruments = {};
+      if (!Array.isArray(song.profileInstruments[pKey])) song.profileInstruments[pKey] = [];
+      song.profileInstruments[pKey] = [...new Set(song.profileInstruments[pKey].map(migrateInstrumentId))];
+      return song.profileInstruments[pKey];
+    }
+
+    function getSongNoteObj(songId, profName) {
+      const k = `${profileKey(profName)}::${songId}`;
+      if (!state.notes[k]) state.notes[k] = { tab: "", gear: "", instNotes: {}, instRigs: {} };
+      if (!state.notes[k].instNotes) state.notes[k].instNotes = {};
+      if (!state.notes[k].instRigs) state.notes[k].instRigs = {};
+      if (state.notes[k].instNotes.guitar1 !== undefined && state.notes[k].instNotes.rhythm_guitar === undefined) {
+        state.notes[k].instNotes.rhythm_guitar = state.notes[k].instNotes.guitar1;
+      }
+      if (state.notes[k].instNotes.guitar2 !== undefined && state.notes[k].instNotes.lead_guitar === undefined) {
+        state.notes[k].instNotes.lead_guitar = state.notes[k].instNotes.guitar2;
+      }
+      return state.notes[k];
+    }
+
+    function getInstrumentRig(song, noteObj, instId) {
+      if (noteObj.instRigs && noteObj.instRigs[instId] !== undefined && noteObj.instRigs[instId] !== "") return noteObj.instRigs[instId];
+      if (instId === "bass") return song.bassRig || "";
+      if (instId === "rhythm_guitar") return song.rhythmRig || "";
+      if (instId === "lead_guitar") return song.leadRig || "";
+      return "";
+    }
+
+    function setInstrumentRig(song, noteObj, instId, value) {
+      if (!noteObj.instRigs) noteObj.instRigs = {};
+      noteObj.instRigs[instId] = value;
+      if (instId === "bass") song.bassRig = value;
+      if (instId === "rhythm_guitar") song.rhythmRig = value;
+      if (instId === "lead_guitar") song.leadRig = value;
+    }
+
+    function migrateSongFields(s) {
+      if (s.bassRig === undefined && s.helix) s.bassRig = s.helix;
+      if (s.rhythmTuning === undefined) s.rhythmTuning = s.guitar1Tuning || s.guitarTuning || "";
+      if (s.leadTuning === undefined) s.leadTuning = s.guitar2Tuning || "";
+      if (s.rhythmRig === undefined) s.rhythmRig = s.guitar1Rig || "";
+      if (s.leadRig === undefined) s.leadRig = s.guitar2Rig || "";
+      if (!s.profileInstruments) s.profileInstruments = {};
+      Object.keys(s.profileInstruments).forEach(pk => {
+        if (Array.isArray(s.profileInstruments[pk])) {
+          s.profileInstruments[pk] = [...new Set(s.profileInstruments[pk].map(migrateInstrumentId))];
+        }
+      });
+      return s;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          parsed.pdfs = parsed.pdfs || {};
+          parsed.notes = parsed.notes || {};
+          parsed.songs = Array.isArray(parsed.songs) ? parsed.songs.map(migrateSongFields) : SEED_SONGS;
+          return parsed;
+        }
+      } catch (e) {}
+      return { member: "Marty", songs: SEED_SONGS, notes: {}, pdfs: {}, settings: { autoHideHeader: true, compactBadges: false, listSpacing: "comfortable" } };
+    }
+
+    (function checkProtocol() {
+      const proto = location.protocol;
+      if (proto === "content:" || proto === "file:") {
+        const b = document.getElementById("envBanner");
+        b.style.display = "block";
+        b.innerHTML = `Hinweis: Über <strong>${proto}//</strong> blockiert Android oft IndexedDB. Für dauerhaftes Speichern & Band-Sync bitte über <strong>https://</strong> öffnen.`;
+      }
+    })();
+
+    /* ===== AUTO-HIDE HEADER ===== */
+    (function setupAutoHideHeader() {
+      const wrap = document.getElementById("floatingHeaderWrap");
+      let lastY = window.scrollY, ticking = false;
+      window.addEventListener("scroll", () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          const curY = window.scrollY;
+          const menuOpen = document.getElementById("profileMenu").classList.contains("open");
+          const fsOpen = document.getElementById("fsOverlay").classList.contains("open");
+          if (state.settings.autoHideHeader && currentView === "playlist" && !fsOpen && curY > lastY && curY > 70 && !menuOpen) {
+            wrap.classList.add("header-hidden");
+          } else if (curY < lastY || curY <= 20 || !state.settings.autoHideHeader) {
+            wrap.classList.remove("header-hidden");
+          }
+          lastY = curY;
+          ticking = false;
+        });
+      }, { passive: true });
+    })();
+
+    /* ===== CLOUD SYNC ===== */
+    let lowoxyRemoteSyncing = false, lowoxySaveTimer = null, lowoxyPendingCloudSave = false;
+
+    function setCloudStatus(msg, isError = false) {
+      const el = document.getElementById("saveStatus");
+      const dot = document.getElementById("syncDot");
+      const st = document.getElementById("settingsStatus");
+      if (el) { el.textContent = msg; el.style.color = isError ? "#fda4af" : "#34d399"; }
+      if (st) st.textContent = msg;
+      if (dot) { dot.classList.toggle("err", isError); dot.classList.toggle("off", !navigator.onLine); }
+    }
+
+    function lowoxyScheduleCloudSave(immediate = false) {
+      if (lowoxyRemoteSyncing) return;
+      lowoxyPendingCloudSave = true;
+      if (!window.lowoxyCloud || !navigator.onLine) { setCloudStatus("Lokal (offline)"); return; }
+      clearTimeout(lowoxySaveTimer);
+      const run = async () => {
+        try {
+          const songsWithoutSeq = (state.songs || []).map(s => {
+            if (s && s.sequencer) saveLocalSequencer(s.id, s.sequencer);
+            const { sequencer, ...rest } = s;
+            return rest;
+          });
+          const payload = { songs: songsWithoutSeq, notes: state.notes, pdfs: state.pdfs };
+          const { error } = await window.lowoxyCloud.from("lowoxy_state").upsert({ id: "main", data: payload, updated_at: new Date().toISOString() }, { onConflict: "id" });
+          if (error) { setCloudStatus("Cloud-Fehler: " + error.message, true); return; }
+          lowoxyPendingCloudSave = false;
+          setCloudStatus("Gespeichert · Cloud OK");
+        } catch { setCloudStatus("Cloud-Fehler", true); }
+      };
+      if (immediate) run();
+      else lowoxySaveTimer = setTimeout(run, 1200);
+    }
+
+    window.lowoxyInitCloudSync = async function () {
+      if (!window.lowoxyCloud || !navigator.onLine) return;
+      try {
+        const { data, error } = await window.lowoxyCloud.from("lowoxy_state").select("data").eq("id", "main").single();
+        if (error) { setCloudStatus("Cloud-Load-Fehler", true); return; }
+        const remote = data?.data;
+        if (lowoxyPendingCloudSave) { lowoxyScheduleCloudSave(true); return; }
+        if (remote && Array.isArray(remote.songs) && remote.songs.length > 0) {
+          lowoxyRemoteSyncing = true;
+          const localMember = state.member, localSettings = state.settings;
+          state = { member: localMember, settings: localSettings, songs: remote.songs.map(s => {
+            const migrated = migrateSongFields(s);
+            const localSeq = loadLocalSequencer(migrated.id);
+            if (localSeq) migrated.sequencer = localSeq;
+            return migrated;
+          }), notes: remote.notes || {}, pdfs: remote.pdfs || {} };
+          if (!state.songs.some(s => s.id === currentId)) currentId = state.songs[0]?.id || null;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+          lowoxyRemoteSyncing = false;
+          setCloudStatus("Cloud OK");
+        } else if (lowoxyPendingCloudSave || state.songs.length > 0) lowoxyScheduleCloudSave();
+      } catch { lowoxyRemoteSyncing = false; setCloudStatus("Cloud-Sync-Fehler", true); }
+    };
+
+    function saveState(immediateCloud = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        lowoxyScheduleCloudSave(immediateCloud);
+        return true;
+      } catch { setCloudStatus("Speicherfehler", true); return false; }
+    }
+
+    /* ===== INDEXEDDB FOR PDFS ===== */
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("GrooveVaultPDFs", 2);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          if (!d.objectStoreNames.contains("pdfs")) d.createObjectStore("pdfs");
+          if (!d.objectStoreNames.contains("pdf_blobs")) d.createObjectStore("pdf_blobs");
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    function withTimeout(promise, ms, label) {
+      return new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error(`${label} Timeout`)), ms);
+        promise.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+      });
+    }
+    function findPdfMeta(pdfId) {
+      for (const songId of Object.keys(state.pdfs || {})) {
+        const found = (state.pdfs[songId] || []).find(p => p.id === pdfId);
+        if (found) return { songId, meta: found };
+      }
+      return null;
+    }
+    async function cachePdfArrayBuffer(pdfId, name, buf) {
+      const record = { name: name || "document.pdf", data: buf };
+      if (idbBlocked || location.protocol === "content:" || location.protocol === "file:") { idbBlocked = true; memoryPdfBlobs.set(pdfId, record); return; }
+      try {
+        if (!db) db = await withTimeout(openDb(), 1500, "IDB");
+        await withTimeout(new Promise((res, rej) => {
+          const tx = db.transaction("pdf_blobs", "readwrite");
+          tx.objectStore("pdf_blobs").put(record, pdfId);
+          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+        }), 1500, "IDB write");
+      } catch { idbBlocked = true; memoryPdfBlobs.set(pdfId, record); }
+    }
+    async function getPdfBlob(pdfId) {
+      if (memoryPdfBlobs.has(pdfId)) return memoryPdfBlobs.get(pdfId);
+      if (!idbBlocked) {
+        try {
+          if (!db) db = await openDb();
+          const local = await new Promise((res, rej) => {
+            const req = db.transaction("pdf_blobs", "readonly").objectStore("pdf_blobs").get(pdfId);
+            req.onsuccess = () => res(req.result || null); req.onerror = () => rej(req.error);
+          });
+          if (local) return local;
+        } catch { idbBlocked = true; }
+      }
+      const entry = findPdfMeta(pdfId);
+      if (entry?.meta?.cloudPath && window.lowoxyCloud && navigator.onLine) {
+        try {
+          const { data, error } = await window.lowoxyCloud.storage.from(window.lowoxyBucket || "pdfs").download(entry.meta.cloudPath);
+          if (!error && data) { const buf = await data.arrayBuffer(); await cachePdfArrayBuffer(pdfId, entry.meta.name, buf); return { name: entry.meta.name, data: buf }; }
+        } catch {}
+      }
+      return null;
+    }
+    async function deletePdfBlob(pdfId) {
+      const entry = findPdfMeta(pdfId);
+      memoryPdfBlobs.delete(pdfId);
+      if (!idbBlocked && db) {
+        try { await new Promise((res) => { const tx = db.transaction("pdf_blobs", "readwrite"); tx.objectStore("pdf_blobs").delete(pdfId); tx.oncomplete = res; tx.onerror = res; }); } catch {}
+      }
+      if (entry?.meta?.cloudPath && window.lowoxyCloud && navigator.onLine) {
+        try { await window.lowoxyCloud.storage.from(window.lowoxyBucket || "pdfs").remove([entry.meta.cloudPath]); } catch {}
+      }
+    }
+
+    function currentSong() { return state.songs.find(s => s.id === currentId) || state.songs[0]; }
+    function songPdfs(songId) { return state.pdfs[songId] || []; }
+
+
+    const INSTRUMENT_PRIORITY = ["bass", "rhythm_guitar", "lead_guitar", "korg_monologue", "korg_volca_keys", "korg_volca_fm2", "microfreak", "roland_vr09", "digitakt2", "vocal", "drum"];
+    let pendingDeletePdfId = null;
+    let undoPdfTimer = null;
+    let lastDeletedPdfUndo = null;
+
+    function getPriorityInstrumentForProfile(song, profName) {
+      const selected = getSongProfileInstruments(song, profName);
+      if (!selected.length) return null;
+      for (const id of INSTRUMENT_PRIORITY) {
+        if (selected.includes(id)) return id;
+      }
+      return selected[0];
+    }
+
+    function getPriorityTuningInfo(song, profName) {
+      const prioId = getPriorityInstrumentForProfile(song, profName);
+      if (!prioId) return { val: "–", colorClass: "" };
+      if (prioId === "bass") return { val: song.tuning || "–", colorClass: "inst-bass" };
+      if (prioId === "rhythm_guitar") return { val: song.rhythmTuning || song.tuning || "–", colorClass: "inst-guitar" };
+      if (prioId === "lead_guitar") return { val: song.leadTuning || song.rhythmTuning || song.tuning || "–", colorClass: "inst-guitar" };
+      if (prioId === "vocal") return { val: "Vocal", colorClass: "inst-vocal" };
+      if (prioId === "drum") return { val: "Drums", colorClass: "inst-drum" };
+      return { val: song.synthTuning || "Synth", colorClass: "inst-synth" };
+    }
+
+    function getPriorityRigInfo(song, profName) {
+      const prioId = getPriorityInstrumentForProfile(song, profName);
+      const noteObj = getSongNoteObj(song.id, profName);
+      if (!prioId) return { val: "", colorClass: "" };
+      const colorClass = instrumentColorClass(prioId);
+      const prioRig = (getInstrumentRig(song, noteObj, prioId) || "").trim();
+      if (prioRig) return { val: prioRig, colorClass };
+      const selected = getSongProfileInstruments(song, profName);
+      for (const id of selected) {
+        const r = (getInstrumentRig(song, noteObj, id) || "").trim();
+        if (r) return { val: r, colorClass: instrumentColorClass(id) };
+      }
+      return { val: "", colorClass };
+    }
+
+    function getPrimaryTuningForProfile(song, profName) {
+      const selected = getSongProfileInstruments(song, profName);
+      if (selected.includes("rhythm_guitar")) return song.rhythmTuning || "–";
+      if (selected.includes("lead_guitar")) return song.leadTuning || "–";
+      if (selected.includes("bass")) return song.tuning || "–";
+      if (selected.some(id => INSTRUMENTS.find(i => i.id === id)?.type === "synth")) return song.synthTuning || "–";
+      return song.tuning || "E A D G";
+    }
+    function getPrimaryRigForProfile(song, profName) {
+      const selected = getSongProfileInstruments(song, profName);
+      const noteObj = getSongNoteObj(song.id, profName);
+      for (const id of selected) {
+        const rig = (getInstrumentRig(song, noteObj, id) || "").trim();
+        if (rig) return rig;
+      }
+      return "";
+    }
+
+    /* ===== NAVIGATION & PROFILE SUBMENU ===== */
+    function updateHeaderNavState() {
+      const fsOpen = document.getElementById("fsOverlay").classList.contains("open");
+      const menuOpen = document.getElementById("profileMenu").classList.contains("open");
+      document.getElementById("navProfile").classList.toggle("active", menuOpen);
+      document.getElementById("navPlaylist").classList.toggle("active", !fsOpen && currentView === "playlist");
+      document.getElementById("navFocus").classList.toggle("active", fsOpen && fsMode === "focus");
+      document.getElementById("navRig").classList.toggle("violet-active", fsOpen && fsMode === "dashboard");
+      document.getElementById("navTabGen").classList.toggle("violet-active", !fsOpen && currentView === "tabgen");
+
+      const s = currentSong();
+      document.getElementById("dockMeta").textContent = `${state.member} · ${s ? s.title : "–"}`;
+    }
+
+    function setView(viewName) {
+      currentView = viewName;
+      openAddPickerForCard = null;
+      document.getElementById("fsOverlay").classList.remove("open");
+      document.getElementById("floatingHeaderWrap").classList.remove("header-hidden");
+      document.getElementById("viewPlaylist").classList.toggle("active", viewName === "playlist");
+      document.getElementById("viewTabGen").classList.toggle("active", viewName === "tabgen");
+      if (viewName === "tabgen") {
+        const s = currentSong();
+        document.getElementById("tgSongSubtitle").textContent = s ? `Song: ${s.title} (${s.artist || "Low Oxygen"})` : "Song: –";
+        if (s) initSequencerForSong(s);
+      }
+      updateHeaderNavState();
+    }
+
+    document.getElementById("navPlaylist").onclick = () => setView("playlist");
+    document.getElementById("navTabGen").onclick = () => setView("tabgen");
+    document.getElementById("btnBackToPlaylist").onclick = () => setView("playlist");
+    document.getElementById("navFocus").onclick = () => openFullscreen("focus");
+    document.getElementById("navRig").onclick = () => openFullscreen("dashboard");
+    document.getElementById("navSave").onclick = () => {
+      clearTimeout(generalSyncTimer);
+      if (currentView === "playlist" && expandedId) saveCurrentFromInputs();
+      saveState(true);
+      setCloudStatus("Gespeichert · Sync gestartet");
+    };
+
+    function renderProfiles() {
+      if (!PROFILES.includes(state.member)) state.member = PROFILES[0];
+      document.getElementById("setlistHeading").textContent = `Setlist · Profil: ${state.member}`;
+      const profLbl = document.getElementById("navProfileLabel");
+      if (profLbl) profLbl.textContent = state.member;
+      document.getElementById("optAutoHide").checked = !!state.settings.autoHideHeader;
+      document.getElementById("optCompactBadges").checked = !!state.settings.compactBadges;
+      document.getElementById("optListSpacing").value = state.settings.listSpacing || "comfortable";
+      const totalPdfs = Object.values(state.pdfs || {}).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
+      const cloudPdfs = Object.values(state.pdfs || {}).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.filter(p => p.cloudPath).length : 0), 0);
+      const cacheEl = document.getElementById("pdfCacheInfo");
+      if (cacheEl) cacheEl.textContent = `PDFs: ${totalPdfs} (${cloudPdfs} Cloud)`;
+
+      const list = document.getElementById("profileMenuList");
+      list.innerHTML = "";
+      PROFILES.forEach(name => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "profile-menu-btn" + (name === state.member ? " active" : "");
+        btn.innerHTML = `<span>${name}</span><span>${name === state.member ? "●" : ""}</span>`;
+        btn.onclick = () => {
+          state.member = name;
+          saveState();
+          document.getElementById("profileMenu").classList.remove("open");
+          document.getElementById("navProfile").setAttribute("aria-expanded", "false");
+          renderAll();
+          if (document.getElementById("fsOverlay").classList.contains("open")) renderFullscreenContent();
+        };
+        list.appendChild(btn);
+      });
+      updateHeaderNavState();
+    }
+
+    document.getElementById("navProfile").onclick = (e) => {
+      e.stopPropagation();
+      const menu = document.getElementById("profileMenu");
+      const open = menu.classList.toggle("open");
+      e.currentTarget.setAttribute("aria-expanded", String(open));
+      updateHeaderNavState();
+    };
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("profileMenu");
+      if (menu.classList.contains("open") && !menu.contains(e.target) && !e.target.closest("#navProfile")) {
+        menu.classList.remove("open");
+        document.getElementById("navProfile").setAttribute("aria-expanded", "false");
+        updateHeaderNavState();
+      }
+    });
+
+    document.getElementById("optAutoHide").onchange = (e) => {
+      state.settings.autoHideHeader = e.target.checked;
+      if (!state.settings.autoHideHeader) document.getElementById("floatingHeaderWrap").classList.remove("header-hidden");
+      saveState();
+    };
+    document.getElementById("optCompactBadges").onchange = (e) => {
+      state.settings.compactBadges = e.target.checked;
+      saveState();
+      renderList();
+    };
+    document.getElementById("optListSpacing").onchange = (e) => {
+      state.settings.listSpacing = e.target.value;
+      saveState();
+      renderList();
+    };
+    document.getElementById("btnExportSeq").onclick = () => {
+      const bundle = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(LOCAL_SEQ_PREFIX)) {
+          try { bundle[k] = JSON.parse(localStorage.getItem(k)); } catch {}
+        }
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }));
+      a.download = "lowoxy-sequencer-local.json";
+      a.click();
+    };
+
+    /* ===== SETLIST (1x Klick = auswählen, 2x Klick/Tipp = auf-/zuklappen) ===== */
+    function reorderSongs(fromId, toId) {
+      if (!fromId || !toId || fromId === toId) return;
+      const fromIdx = state.songs.findIndex(x => x.id === fromId);
+      const toIdx = state.songs.findIndex(x => x.id === toId);
+      if (fromIdx < 0 || toIdx < 0) return;
+      const [moved] = state.songs.splice(fromIdx, 1);
+      state.songs.splice(toIdx, 0, moved);
+      saveState(); renderList();
+    }
+
+    function renderList() {
+      const el = document.getElementById("songList");
+      const rest = document.getElementById("editorRest");
+      if (rest && rest.parentElement !== document.body) { rest.style.display = "none"; document.body.appendChild(rest); }
+
+      el.className = "spacing-" + (state.settings.listSpacing || "comfortable");
+      el.innerHTML = "";
+      state.songs.forEach((s, idx) => {
+        const myInstIds = getSongProfileInstruments(s, state.member);
+        const badgesHtml = state.settings.compactBadges ? "" : myInstIds.map(id => {
+          const meta = INSTRUMENTS.find(i => i.id === id);
+          return meta ? `<span class="inst-badge ${instrumentColorClass(meta.id)}">${escapeHtml(meta.label)}</span>` : "";
+        }).join("");
+        const displayTuning = getPrimaryTuningForProfile(s, state.member);
+
+        const wrap = document.createElement("div");
+        wrap.className = "song-row-wrap";
+        wrap.dataset.songId = s.id;
+
+        const btn = document.createElement("div");
+        btn.className = "song-item" + (s.id === currentId ? " active" : "");
+        btn.setAttribute("role", "button");
+        btn.dataset.songId = s.id;
+        btn.innerHTML = `
+          <div class="song-left">
+            <span class="song-idx">${idx + 1}</span>
+            <div class="song-info">
+              <div class="song-title">${escapeHtml(s.title)}</div>
+              <div class="song-meta-line">${s.bpm ? s.bpm + " BPM" : "BPM –"} · ${escapeHtml(displayTuning)}</div>
+              ${badgesHtml ? `<div class="inst-badges">${badgesHtml}</div>` : ""}
+            </div>
+          </div>
+          <span class="drag-handle" title="Halten & ziehen zum Sortieren">⋮⋮</span>
+        `;
+
+        btn.addEventListener("click", (e) => {
+          if (e.target.closest(".drag-handle")) return;
+          const now = Date.now();
+          const isDouble = (lastTapSongId === s.id) && (now - lastTapTime < 340);
+          lastTapTime = now; lastTapSongId = s.id;
+
+          if (isDouble) {
+            lastTapTime = 0; lastTapSongId = null;
+            expandedId = (expandedId === s.id) ? null : (currentId = s.id, currentPdfId = null, s.id);
+            renderAll();
+          } else if (currentId !== s.id) {
+            currentId = s.id; currentPdfId = null;
+            el.querySelectorAll(".song-item").forEach(x => x.classList.toggle("active", x.dataset.songId === currentId));
+            renderEditor();
+            updateHeaderNavState();
+          }
+        });
+
+        const handle = btn.querySelector(".drag-handle");
+        handle.addEventListener("pointerdown", (e) => {
+          e.preventDefault(); e.stopPropagation();
+          const dragId = s.id; let targetId = null;
+          btn.classList.add("touch-dragging");
+          handle.setPointerCapture(e.pointerId);
+          const onMove = (ev) => {
+            const overEl = document.elementFromPoint(ev.clientX, ev.clientY);
+            const overWrap = overEl ? overEl.closest(".song-row-wrap") : null;
+            el.querySelectorAll(".song-item.drag-over").forEach(x => x.classList.remove("drag-over"));
+            if (overWrap && overWrap.dataset.songId !== dragId) { targetId = overWrap.dataset.songId; overWrap.querySelector(".song-item")?.classList.add("drag-over"); }
+            else targetId = null;
+          };
+          const onUp = () => {
+            btn.classList.remove("touch-dragging");
+            el.querySelectorAll(".song-item.drag-over").forEach(x => x.classList.remove("drag-over"));
+            handle.removeEventListener("pointermove", onMove); handle.removeEventListener("pointerup", onUp); handle.removeEventListener("pointercancel", onUp);
+            if (targetId) reorderSongs(dragId, targetId);
+          };
+          handle.addEventListener("pointermove", onMove); handle.addEventListener("pointerup", onUp); handle.addEventListener("pointercancel", onUp);
+        });
+
+        wrap.appendChild(btn);
+
+        if (s.id === expandedId) {
+          const acc = document.createElement("div");
+          acc.className = "song-accordion";
+          acc.innerHTML = `
+            <div class="row" style="justify-content:space-between; gap:8px;">
+              <div>
+                <div style="font-weight:800; font-size:1.05rem;">${escapeHtml(s.title)}</div>
+                <div class="sub">${escapeHtml(s.artist || "")} · ${s.bpm ? s.bpm + " BPM" : "BPM offen"}</div>
+              </div>
+              <div class="row">
+                <button type="button" class="primary" id="accBtnFocus" style="padding:7px 12px; font-size:0.82rem;">Focus</button>
+                <button type="button" class="violet" id="accBtnDash" style="padding:7px 12px; font-size:0.82rem;">Rig</button>
+                <button type="button" class="ghost" id="accBtnDeleteToggle" style="padding:7px 10px; font-size:0.8rem; color:#fda4af; border-color:#7f1d1d;">Löschen…</button>
+              </div>
+            </div>
+            <div id="deleteConfirmBox" class="delete-confirm-box" style="display:none;">
+              <div style="font-size:0.82rem; color:#fecdd3; font-weight:700;">Song endgültig löschen? Tippe zur Sicherheit „${escapeHtml(s.title)}“ ein und halte 5s:</div>
+              <input id="deleteConfirmInput" placeholder="Songtitel exakt eingeben..." />
+              <div class="row">
+                <button type="button" class="danger hold-btn" id="accBtnDeleteSong" disabled style="padding:7px 12px; font-size:0.8rem;">
+                  <span class="hold-fill" id="accDeleteHoldFill"></span>
+                  <span class="hold-label" id="accDeleteHoldLabel">5s halten zum Löschen</span>
+                </button>
+                <button type="button" class="ghost" id="accBtnDeleteCancel" style="padding:7px 10px; font-size:0.8rem;">Abbrechen</button>
+              </div>
+            </div>
+          `;
+          acc.querySelector("#accBtnFocus").onclick = () => openFullscreen("focus");
+          acc.querySelector("#accBtnDash").onclick = () => openFullscreen("dashboard");
+          const delBox = acc.querySelector("#deleteConfirmBox");
+          const delInput = acc.querySelector("#deleteConfirmInput");
+          const delBtn = acc.querySelector("#accBtnDeleteSong");
+          acc.querySelector("#accBtnDeleteToggle").onclick = () => {
+            delBox.style.display = delBox.style.display === "none" ? "grid" : "none";
+            delInput.value = "";
+            delBtn.disabled = true;
+          };
+          acc.querySelector("#accBtnDeleteCancel").onclick = () => {
+            delBox.style.display = "none";
+            delInput.value = "";
+            delBtn.disabled = true;
+          };
+          delInput.addEventListener("input", () => {
+            delBtn.disabled = delInput.value.trim().toLowerCase() !== (s.title || "").trim().toLowerCase();
+          });
+          bindHoldToDeleteOnButton(delBtn, acc.querySelector("#accDeleteHoldFill"), acc.querySelector("#accDeleteHoldLabel"), s.title);
+          if (rest) { rest.style.display = "grid"; acc.appendChild(rest); }
+          wrap.appendChild(acc);
+        }
+        el.appendChild(wrap);
+      });
+    }
+
+    function bindHoldToDeleteOnButton(btn, fill, label, expectedTitle = "") {
+      if (!btn || !fill || !label) return;
+      const HOLD_MS = 5000;
+      let startTime = 0, rafId = null, triggered = false;
+      function resetHold() { if (rafId) cancelAnimationFrame(rafId); rafId = null; startTime = 0; fill.style.width = "0%"; label.textContent = "5s halten zum Löschen"; }
+      function tick(now) {
+        if (!startTime) return;
+        const elapsed = now - startTime;
+        fill.style.width = Math.min(100, (elapsed / HOLD_MS) * 100).toFixed(1) + "%";
+        label.textContent = `Halten (${Math.max(0.1, (HOLD_MS - elapsed) / 1000).toFixed(1)}s)`;
+        if (elapsed >= HOLD_MS) {
+          triggered = true; resetHold();
+          if (state.songs.length <= 1) return;
+          const target = state.songs.find(x => x.id === currentId);
+          if (expectedTitle && (target?.title || "").trim().toLowerCase() !== expectedTitle.trim().toLowerCase()) return;
+          state.songs = state.songs.filter(x => x.id !== currentId);
+          currentId = state.songs[0].id; expandedId = null; currentPdfId = null;
+          saveState(true); renderAll(); return;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+      btn.addEventListener("pointerdown", () => { if (btn.disabled || state.songs.length <= 1) return; triggered = false; startTime = performance.now(); rafId = requestAnimationFrame(tick); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, () => { if (!triggered) resetHold(); }));
+    }
+
+    function renderInstrumentChipsAndNotes(song) {
+      const selected = getSongProfileInstruments(song, state.member);
+      const noteObj = getSongNoteObj(song.id, state.member);
+      document.getElementById("myInstSummary").textContent = `Meine Instrumente & Notizen (${state.member} · ${selected.length})`;
+
+      const baseWrap = document.getElementById("chipsBase");
+      const synthWrap = document.getElementById("chipsSynth");
+      baseWrap.innerHTML = ""; synthWrap.innerHTML = "";
+
+      INSTRUMENTS.forEach(inst => {
+        const isSel = selected.includes(inst.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "inst-chip " + instrumentColorClass(inst.id) + (isSel ? " selected" : "");
+        btn.textContent = inst.label;
+        btn.onclick = () => {
+          const arr = getSongProfileInstruments(song, state.member);
+          const idx = arr.indexOf(inst.id);
+          if (idx >= 0) arr.splice(idx, 1); else arr.push(inst.id);
+          saveState();
+          renderInstrumentChipsAndNotes(song);
+          renderList();
+        };
+        (inst.type === "synth" ? synthWrap : baseWrap).appendChild(btn);
+      });
+
+      const notesWrap = document.getElementById("activeInstNotesWrap");
+      notesWrap.innerHTML = "";
+      if (!selected.length) {
+        notesWrap.innerHTML = `<div class="sub">Wähle oben deine Instrumente für diesen Song – dann erscheinen hier direkt dein Rig- und Notizfeld.</div>`;
+        return;
+      }
+
+      selected.forEach(id => {
+        const inst = INSTRUMENTS.find(i => i.id === id);
+        if (!inst) return;
+        const card = document.createElement("div");
+        card.className = "inst-note-card " + instrumentColorClass(inst.id);
+        card.innerHTML = `
+          <div class="inst-note-hdr"><span>${escapeHtml(inst.label)}</span><span style="font-size:0.7rem; color:var(--muted);">${escapeHtml(state.member)}</span></div>
+          <label>Rig / Preset <input data-inst-rig="${inst.id}" value="${escapeHtml(getInstrumentRig(song, noteObj, inst.id))}" placeholder="Preset / Snapshot / Amp / Patch..." /></label>
+          <label>Notizen <textarea data-inst-note="${inst.id}" placeholder="Notizen für ${escapeHtml(inst.label)}...">${escapeHtml(noteObj.instNotes[inst.id] || "")}</textarea></label>
+        `;
+        card.querySelector("input[data-inst-rig]").addEventListener("input", (e) => { setInstrumentRig(song, noteObj, inst.id, e.target.value); saveState(); });
+        card.querySelector("textarea[data-inst-note]").addEventListener("input", (e) => { noteObj.instNotes[inst.id] = e.target.value; saveState(); });
+        notesWrap.appendChild(card);
+      });
+    }
+
+    function renderPdfList(songId) {
+      const container = document.getElementById("pdfList");
+      const list = songPdfs(songId);
+      const sum = document.getElementById("pdfSummary");
+      if (sum) sum.textContent = `PDFs pro Song (${list.length})`;
+      if (!currentPdfId && list.length) currentPdfId = list[0].id;
+      container.innerHTML = "";
+
+      if (lastDeletedPdfUndo && lastDeletedPdfUndo.songId === songId) {
+        const undoBar = document.createElement("div");
+        undoBar.className = "pdf-undo-bar";
+        undoBar.innerHTML = `<span>PDF „${escapeHtml(lastDeletedPdfUndo.meta.name)}“ gelöscht</span><button type="button" class="primary" style="padding:5px 10px; font-size:0.76rem;" id="btnUndoPdf">Rückgängig</button>`;
+        undoBar.querySelector("#btnUndoPdf").onclick = async () => {
+          const snap = lastDeletedPdfUndo;
+          lastDeletedPdfUndo = null;
+          clearTimeout(undoPdfTimer);
+          if (snap.blobRecord) await cachePdfArrayBuffer(snap.meta.id, snap.meta.name, snap.blobRecord.data);
+          state.pdfs[songId] = songPdfs(songId);
+          state.pdfs[songId].push(snap.meta);
+          currentPdfId = snap.meta.id;
+          saveState(true); renderList(); renderPdfList(songId);
+        };
+        container.appendChild(undoBar);
+      }
+
+      if (!list.length) {
+        const empty = document.createElement("div");
+        empty.className = "sub";
+        empty.textContent = "Noch keine PDFs für diesen Song hinterlegt.";
+        container.appendChild(empty);
+        return;
+      }
+
+      list.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "pdf-row";
+        const isConfirming = pendingDeletePdfId === item.id;
+        row.innerHTML = `
+          <div class="row"><span class="pdf-tag ${instrumentColorClass(item.category)}">${escapeHtml(item.category)}</span><span>${escapeHtml(item.label ? `${item.label} (${item.name})` : item.name)}</span><span class="badge">${item.cloudPath ? "Cloud" : "Lokal"}</span></div>
+          <div class="row"><button type="button" data-open="${item.id}">Öffnen</button><button type="button" class="danger" data-del="${item.id}">✕</button></div>
+          ${isConfirming ? `<div class="pdf-confirm-box"><span>PDF löschen?${item.cloudPath ? " (Entfernt auch aus Cloud)" : ""}</span><div class="row" style="gap:6px;"><button type="button" class="danger" data-confirm-del="${item.id}" style="padding:5px 10px; font-size:0.76rem;">Bestätigen</button><button type="button" class="ghost" data-cancel-del="${item.id}" style="padding:5px 9px; font-size:0.76rem;">Abbrechen</button></div></div>` : ""}
+        `;
+        row.querySelector(`[data-open="${item.id}"]`).onclick = () => { currentPdfId = item.id; openFullscreen("focus"); };
+        row.querySelector(`[data-del="${item.id}"]`).onclick = () => {
+          pendingDeletePdfId = (pendingDeletePdfId === item.id) ? null : item.id;
+          renderPdfList(songId);
+        };
+        const confirmBtn = row.querySelector(`[data-confirm-del="${item.id}"]`);
+        if (confirmBtn) {
+          confirmBtn.onclick = async () => {
+            pendingDeletePdfId = null;
+            const cachedBlob = memoryPdfBlobs.get(item.id) || (await getPdfBlob(item.id));
+            if (cachedBlob && cachedBlob.data) {
+              lastDeletedPdfUndo = { songId, meta: { ...item }, blobRecord: { name: cachedBlob.name, data: cachedBlob.data.slice(0) } };
+              clearTimeout(undoPdfTimer);
+              undoPdfTimer = setTimeout(() => { lastDeletedPdfUndo = null; renderPdfList(songId); }, 6000);
+            }
+            await deletePdfBlob(item.id);
+            state.pdfs[songId] = songPdfs(songId).filter(p => p.id !== item.id);
+            if (currentPdfId === item.id) currentPdfId = state.pdfs[songId][0]?.id || null;
+            saveState(true); renderList(); renderPdfList(songId);
+          };
+        }
+        const cancelBtn = row.querySelector(`[data-cancel-del="${item.id}"]`);
+        if (cancelBtn) {
+          cancelBtn.onclick = () => { pendingDeletePdfId = null; renderPdfList(songId); };
+        }
+        container.appendChild(row);
+      });
+    }
+
+    function renderEditor() {
+      const s = currentSong(); if (!s) return;
+      document.getElementById("fTitle").value = s.title || "";
+      document.getElementById("fArtist").value = s.artist || "";
+      document.getElementById("fBpm").value = s.bpm ?? "";
+      document.getElementById("fTuning").value = s.tuning || "";
+      document.getElementById("fRhythmTuning").value = s.rhythmTuning || "";
+      document.getElementById("fLeadTuning").value = s.leadTuning || "";
+      document.getElementById("fSynthTuning").value = s.synthTuning || "";
+      const n = getSongNoteObj(s.id, state.member);
+      document.getElementById("nTab").value = n.tab || "";
+      document.getElementById("nGear").value = n.gear || "";
+      renderInstrumentChipsAndNotes(s);
+      renderPdfList(s.id);
+      if (currentView === "tabgen") initSequencerForSong(s);
+    }
+
+    function saveCurrentFromInputs() {
+      const s = currentSong(); if (!s) return;
+      s.title = document.getElementById("fTitle").value.trim() || s.title;
+      s.artist = document.getElementById("fArtist").value.trim();
+      const bpmVal = document.getElementById("fBpm").value;
+      s.bpm = bpmVal ? Number(bpmVal) : null;
+      s.tuning = document.getElementById("fTuning").value.trim();
+      s.rhythmTuning = document.getElementById("fRhythmTuning").value.trim();
+      s.leadTuning = document.getElementById("fLeadTuning").value.trim();
+      s.synthTuning = document.getElementById("fSynthTuning").value.trim();
+      const n = getSongNoteObj(s.id, state.member);
+      n.tab = document.getElementById("nTab").value;
+      n.gear = document.getElementById("nGear").value;
+    }
+
+    let generalSyncTimer = null;
+    function bindGeneralAutoSave() {
+      const ids = ["fTitle", "fArtist", "fBpm", "fTuning", "fRhythmTuning", "fLeadTuning", "fSynthTuning", "nTab", "nGear"];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.autosaveBound) return;
+        el.dataset.autosaveBound = "1";
+        el.addEventListener("input", () => {
+          saveCurrentFromInputs();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          lowoxyPendingCloudSave = true;
+          clearTimeout(generalSyncTimer);
+          generalSyncTimer = setTimeout(() => lowoxyScheduleCloudSave(false), 400);
+          updateHeaderNavState();
+        });
+      });
+    }
+    function renderAll() { renderProfiles(); renderList(); renderEditor(); bindGeneralAutoSave(); }
+
+    document.getElementById("btnAddSong").onclick = () => {
+      const id = "song-" + Date.now();
+      state.songs.unshift({
+        id, title: "Neuer Song", artist: "Low Oxygen", bpm: null,
+        tuning: "E A D G", rhythmTuning: "", leadTuning: "", bassRig: "", rhythmRig: "", leadRig: "", synthTuning: "",
+        profileInstruments: { [profileKey(state.member)]: [] }
+      });
+      currentId = id; expandedId = id; currentPdfId = null;
+      saveState(); renderAll();
+    };
+
+    /* ===== FULLSCREEN FOCUS MODE + RIG & TUNING DASHBOARD ===== */
+    function setFsMode(mode) {
+      fsMode = mode;
+      openAddPickerForCard = null;
+      document.getElementById("fsFocusPane").classList.toggle("hidden", mode !== "focus");
+      document.getElementById("fsDashboardPane").classList.toggle("active", mode === "dashboard");
+      if (mode === "dashboard") renderDashboardPane();
+      updateHeaderNavState();
+    }
+
+    async function renderFullscreenContent() {
+      const s = currentSong(); if (!s) return;
+      document.getElementById("fsTitle").textContent = s.title || "Song";
+      document.getElementById("fsArtistMeta").textContent = `${s.artist || "Low Oxygen"} · Profil: ${state.member}`;
+
+      const statRow = document.getElementById("fsStatRow");
+      const tuningInfo = getPriorityTuningInfo(s, state.member);
+      const rigInfo = getPriorityRigInfo(s, state.member);
+      const prioInst = getPriorityInstrumentForProfile(s, state.member);
+      const noteAccent = prioInst ? instrumentColorClass(prioInst) : "inst-bass";
+
+      if (rigInfo.val) {
+        statRow.classList.remove("two-cols");
+        statRow.innerHTML = `
+          <div class="fs-stat-card"><div class="fs-stat-lbl">BPM</div><div class="fs-stat-val">${s.bpm || "–"}</div></div>
+          <div class="fs-stat-card ${tuningInfo.colorClass}"><div class="fs-stat-lbl">Tuning</div><div class="fs-stat-val">${escapeHtml(tuningInfo.val)}</div></div>
+          <div class="fs-stat-card ${rigInfo.colorClass}"><div class="fs-stat-lbl">Rig / Setup</div><div class="fs-stat-val" style="font-size:0.88rem;">${escapeHtml(rigInfo.val)}</div></div>
+        `;
+      } else {
+        statRow.classList.add("two-cols");
+        statRow.innerHTML = `
+          <div class="fs-stat-card"><div class="fs-stat-lbl">BPM</div><div class="fs-stat-val">${s.bpm || "–"}</div></div>
+          <div class="fs-stat-card ${tuningInfo.colorClass}"><div class="fs-stat-lbl">Tuning</div><div class="fs-stat-val">${escapeHtml(tuningInfo.val)}</div></div>
+        `;
+      }
+
+      const n = getSongNoteObj(s.id, state.member);
+      const noteLblEl = document.getElementById("fsNoteLabel");
+      noteLblEl.textContent = `Notiz (${state.member})`;
+      noteLblEl.className = "dash-section-title " + noteAccent;
+      document.getElementById("fsTabNotes").value = n.tab || "";
+
+      renderFsTabs(s.id);
+      if (fsMode === "dashboard") renderDashboardPane();
+      else {
+        scheduleFullscreenPdfRender();
+      }
+      updateHeaderNavState();
+    }
+
+    function addInstrumentToCurrentSong(instId) {
+      const s = currentSong(); if (!s) return;
+      const arr = getSongProfileInstruments(s, state.member);
+      if (!arr.includes(instId)) arr.push(instId);
+      openAddPickerForCard = null;
+      saveState();
+      renderList();
+      renderFullscreenContent();
+    }
+
+    function removeInstrumentFromCurrentSong(instId) {
+      const s = currentSong(); if (!s) return;
+      const arr = getSongProfileInstruments(s, state.member);
+      const idx = arr.indexOf(instId);
+      if (idx >= 0) arr.splice(idx, 1);
+      if (openAddPickerForCard === instId) openAddPickerForCard = null;
+      saveState();
+      renderList();
+      renderFullscreenContent();
+    }
+
+    function renderAddPopoverHtml(selectedIds, cardKey) {
+      const available = INSTRUMENTS.filter(i => !selectedIds.includes(i.id));
+      if (!available.length) return `<div class="sub">Alle Instrumente sind bereits ausgewählt.</div>`;
+      return `<div class="add-inst-popover">${available.map(i => `<button type="button" class="inst-chip ${i.type === 'synth' ? 'synth' : ''}" data-add-inst="${i.id}" data-from-card="${cardKey}">+ ${escapeHtml(i.label)}</button>`).join("")}</div>`;
+    }
+
+    function renderDashboardPane() {
+      const s = currentSong(); const pane = document.getElementById("fsDashboardPane");
+      if (!s || !pane) return;
+
+      const selected = getSongProfileInstruments(s, state.member);
+      const noteObj = getSongNoteObj(s.id, state.member);
+
+      if (!selected.length) {
+        pane.innerHTML = `
+          <div class="dash-card" style="text-align:center; padding:22px 16px;">
+            <div style="font-weight:700; margin-bottom:4px;">Keine Instrumente für ${escapeHtml(state.member)} ausgewählt</div>
+            <div class="sub" style="margin-bottom:8px;">Tippe direkt auf ein Instrument oder einen Synth, um es hinzuzufügen:</div>
+            <div class="chip-grid" style="justify-content:center;">
+              ${INSTRUMENTS.map(i => `<button type="button" class="inst-chip ${i.type === 'synth' ? 'synth' : ''}" data-quick-add="${i.id}">+ ${escapeHtml(i.label)}</button>`).join("")}
+            </div>
+          </div>
+        `;
+        pane.querySelectorAll("[data-quick-add]").forEach(btn => {
+          btn.onclick = () => addInstrumentToCurrentSong(btn.dataset.quickAdd);
+        });
+        return;
+      }
+
+      const tuningItems = [];
+      if (selected.includes("bass")) tuningItems.push({ lbl: "Bass Tuning", val: s.tuning || "–" });
+      if (selected.includes("rhythm_guitar")) tuningItems.push({ lbl: "Rhythm Guitar Tuning", val: s.rhythmTuning || "–" });
+      if (selected.includes("lead_guitar")) tuningItems.push({ lbl: "Lead Guitar Tuning", val: s.leadTuning || "–" });
+      if (selected.some(id => INSTRUMENTS.find(i => i.id === id)?.type === "synth") && s.synthTuning) {
+        tuningItems.push({ lbl: "Synth Hinweis", val: s.synthTuning });
+      }
+
+      const baseRigItems = selected.map(id => INSTRUMENTS.find(i => i.id === id)).filter(i => i && i.type === "base" && (i.id === "bass" || i.id === "rhythm_guitar" || i.id === "lead_guitar"));
+      const synthItems = selected.map(id => INSTRUMENTS.find(i => i.id === id)).filter(i => i && i.type === "synth");
+      const otherItems = selected.map(id => INSTRUMENTS.find(i => i.id === id)).filter(i => i && (i.id === "vocal" || i.id === "drum"));
+
+      let html = "";
+      if (tuningItems.length) {
+        html += `<div class="dash-card tuning-card ${getPriorityTuningInfo(s, state.member).colorClass}"><div class="dash-section-title ${getPriorityTuningInfo(s, state.member).colorClass}">Tuning Overview (${escapeHtml(state.member)})</div><div class="dash-tuning-grid">${tuningItems.map(t => `<div class="dash-tuning-pill ${instrumentColorClass(t.lbl)}"><div class="lbl">${escapeHtml(t.lbl)}</div><div class="val">${escapeHtml(t.val)}</div></div>`).join("")}</div></div>`;
+      }
+
+      baseRigItems.forEach(inst => {
+        const rigVal = getInstrumentRig(s, noteObj, inst.id);
+        const note = noteObj.instNotes[inst.id] || "";
+        const showAdd = openAddPickerForCard === inst.id;
+        const cCls = instrumentColorClass(inst.id);
+        html += `
+          <div class="dash-card ${cCls}">
+            <div class="dash-card-hdr">
+              <div class="dash-section-title ${cCls}">${escapeHtml(inst.label)} Rig</div>
+              <div class="row" style="gap:5px;">
+                <button type="button" class="icon-action-btn plus" data-toggle-add="${inst.id}" title="Instrument hinzufügen">+</button>
+                <button type="button" class="icon-action-btn remove" data-rm-inst="${inst.id}" title="Instrument entfernen">✕</button>
+              </div>
+            </div>
+            ${showAdd ? renderAddPopoverHtml(selected, inst.id) : ""}
+            <input data-dash-rig="${inst.id}" value="${escapeHtml(rigVal)}" placeholder="Preset / Snapshot / Amp..." />
+            <textarea data-dash-note="${inst.id}" style="min-height:60px;" placeholder="Notiz für ${escapeHtml(inst.label)}...">${escapeHtml(note)}</textarea>
+          </div>
+        `;
+      });
+
+      if (synthItems.length) {
+        const showAdd = openAddPickerForCard === "synth_group";
+        html += `
+          <div class="dash-card inst-synth" style="gap:10px;">
+            <div class="dash-card-hdr">
+              <div class="dash-section-title inst-synth">Synth Rigs</div>
+              <button type="button" class="icon-action-btn plus" data-toggle-add="synth_group" title="Instrument hinzufügen">+</button>
+            </div>
+            ${showAdd ? renderAddPopoverHtml(selected, "synth_group") : ""}
+            ${synthItems.map(si => `
+              <div class="inst-note-card ${instrumentColorClass(si.id)}">
+                <div class="inst-note-hdr">
+                  <span>${escapeHtml(si.label)}</span>
+                  <button type="button" class="icon-action-btn remove" data-rm-inst="${si.id}" title="Instrument entfernen">✕</button>
+                </div>
+                <input data-dash-rig="${si.id}" value="${escapeHtml(getInstrumentRig(s, noteObj, si.id))}" placeholder="Patch / Preset..." />
+                <textarea data-dash-note="${si.id}" placeholder="Pattern / Filter-Notiz für ${escapeHtml(si.label)}...">${escapeHtml(noteObj.instNotes[si.id] || "")}</textarea>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+
+      if (otherItems.length) {
+        const showAdd = openAddPickerForCard === "other_group";
+        html += `
+          <div class="dash-card" style="gap:10px;">
+            <div class="dash-card-hdr">
+              <div class="dash-section-title">Weitere Instrumente</div>
+              <button type="button" class="icon-action-btn plus" data-toggle-add="other_group" title="Instrument hinzufügen">+</button>
+            </div>
+            ${showAdd ? renderAddPopoverHtml(selected, "other_group") : ""}
+            ${otherItems.map(oi => `
+              <div class="inst-note-card ${instrumentColorClass(oi.id)}">
+                <div class="inst-note-hdr">
+                  <span>${escapeHtml(oi.label)}</span>
+                  <button type="button" class="icon-action-btn remove" data-rm-inst="${oi.id}" title="Instrument entfernen">✕</button>
+                </div>
+                <input data-dash-rig="${oi.id}" value="${escapeHtml(getInstrumentRig(s, noteObj, oi.id))}" placeholder="Mic / Kit / Setup..." />
+                <textarea data-dash-note="${oi.id}" placeholder="Notiz für ${escapeHtml(oi.label)}...">${escapeHtml(noteObj.instNotes[oi.id] || "")}</textarea>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+
+      pane.innerHTML = html;
+
+      pane.querySelectorAll("[data-toggle-add]").forEach(btn => {
+        btn.onclick = () => {
+          const key = btn.dataset.toggleAdd;
+          openAddPickerForCard = (openAddPickerForCard === key) ? null : key;
+          renderDashboardPane();
+        };
+      });
+      pane.querySelectorAll("[data-add-inst]").forEach(btn => {
+        btn.onclick = () => addInstrumentToCurrentSong(btn.dataset.addInst);
+      });
+      pane.querySelectorAll("[data-rm-inst]").forEach(btn => {
+        btn.onclick = () => removeInstrumentFromCurrentSong(btn.dataset.rmInst);
+      });
+      pane.querySelectorAll("input[data-dash-rig]").forEach(inp => {
+        inp.addEventListener("input", () => { setInstrumentRig(s, noteObj, inp.dataset.dashRig, inp.value); saveState(); });
+      });
+      pane.querySelectorAll("textarea[data-dash-note]").forEach(ta => {
+        ta.addEventListener("input", () => { noteObj.instNotes[ta.dataset.dashNote] = ta.value; saveState(); });
+      });
+    }
+
+    async function openFullscreen(mode = "focus") {
+      currentView = "playlist";
+      document.getElementById("floatingHeaderWrap").classList.remove("header-hidden");
+      document.getElementById("fsOverlay").classList.add("open");
+      updatePrevNextButtons();
+      setFsMode(mode);
+      await renderFullscreenContent();
+    }
+
+
+    document.getElementById("btnFsSave").onclick = () => {
+      const s = currentSong(); if (!s) return;
+      const n = getSongNoteObj(s.id, state.member);
+      n.tab = document.getElementById("fsTabNotes").value;
+      document.getElementById("nTab").value = n.tab;
+      saveState(true);
+    };
+    let fsPdfTimer = null, fsRenderSeq = 0;
+    function scheduleFullscreenPdfRender() {
+      const viewer = document.getElementById("fsViewer");
+      viewer.innerHTML = `<div class="fs-fallback">Lade PDF...</div>`;
+      clearTimeout(fsPdfTimer);
+      const seq = ++fsRenderSeq;
+      fsPdfTimer = setTimeout(async () => {
+        const pdf = currentPdfId ? await getPdfBlob(currentPdfId) : null;
+        if (seq !== fsRenderSeq) return;
+        await renderPdfPages(pdf);
+      }, 150);
+    }
+    function updatePrevNextButtons() {
+      const idx = state.songs.findIndex(s => s.id === currentId);
+      const prevBtn = document.getElementById("btnPrevSong");
+      const nextBtn = document.getElementById("btnNextSong");
+      if (prevBtn) {
+        prevBtn.disabled = idx <= 0;
+        prevBtn.textContent = idx > 0 ? `◀ ${state.songs[idx - 1].title}` : "◀ Anfang";
+      }
+      if (nextBtn) {
+        nextBtn.disabled = idx < 0 || idx >= state.songs.length - 1;
+        nextBtn.textContent = (idx >= 0 && idx < state.songs.length - 1) ? `${state.songs[idx + 1].title} ▶` : "Ende ▶";
+      }
+    }
+    document.getElementById("btnPrevSong").onclick = () => {
+      const idx = state.songs.findIndex(s => s.id === currentId);
+      if (idx > 0) {
+        openAddPickerForCard = null;
+        currentId = state.songs[idx - 1].id; currentPdfId = null;
+        document.getElementById("fsViewer").scrollTop = 0;
+        updatePrevNextButtons();
+        renderFullscreenContent();
+      }
+    };
+    document.getElementById("btnNextSong").onclick = () => {
+      const idx = state.songs.findIndex(s => s.id === currentId);
+      if (idx < state.songs.length - 1) {
+        openAddPickerForCard = null;
+        currentId = state.songs[idx + 1].id; currentPdfId = null;
+        document.getElementById("fsViewer").scrollTop = 0;
+        updatePrevNextButtons();
+        renderFullscreenContent();
+      }
+    };
+
+    async function openCurrentPdfInNewTab() {
+      if (!currentPdfId) return;
+      const rec = await getPdfBlob(currentPdfId);
+      if (!rec || !rec.data) return;
+      if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+      const blob = new Blob([rec.data.slice(0)], { type: "application/pdf" });
+      activeBlobUrl = URL.createObjectURL(blob);
+      window.open(activeBlobUrl, "_blank", "noopener");
+    }
+
+    function renderFsTabs(songId) {
+      const bar = document.getElementById("fsTabs");
+      const list = songPdfs(songId);
+      bar.innerHTML = "";
+      if (!list.length) {
+        bar.innerHTML = `<span class="sub">Keine PDFs vorhanden</span>`;
+        return;
+      }
+      if (!list.some(p => p.id === currentPdfId)) currentPdfId = list[0].id;
+      list.forEach(item => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "fs-tab-btn " + instrumentColorClass(item.category) + (item.id === currentPdfId ? " active" : "");
+        btn.textContent = item.label ? `${item.category}: ${item.label}` : item.category;
+        btn.onclick = async () => {
+          currentPdfId = item.id;
+          renderFsTabs(songId);
+          await renderPdfPages(await getPdfBlob(currentPdfId));
+        };
+        bar.appendChild(btn);
+      });
+      const actions = document.createElement("div");
+      actions.className = "fs-pdf-actions";
+      actions.innerHTML = `
+        <button type="button" class="ghost fs-mini-btn" id="fsZoomOut" title="Verkleinern">−</button>
+        <button type="button" class="ghost fs-mini-btn" id="fsZoomIn" title="Vergrößern">+</button>
+        <button type="button" class="ghost fs-mini-btn" id="fsOpenPdfTab" title="PDF in neuem Tab öffnen">PDF Tab</button>
+      `;
+      actions.querySelector("#fsZoomOut").onclick = async () => {
+        pdfScale = Math.max(0.8, Number((pdfScale - 0.2).toFixed(2)));
+        await renderPdfPages(await getPdfBlob(currentPdfId));
+      };
+      actions.querySelector("#fsZoomIn").onclick = async () => {
+        pdfScale = Math.min(2.4, Number((pdfScale + 0.2).toFixed(2)));
+        await renderPdfPages(await getPdfBlob(currentPdfId));
+      };
+      actions.querySelector("#fsOpenPdfTab").onclick = openCurrentPdfInNewTab;
+      bar.appendChild(actions);
+    }
+
+    async function renderPdfPages(pdfRecord) {
+      const viewer = document.getElementById("fsViewer");
+      viewer.innerHTML = "";
+      if (!pdfRecord) { viewer.innerHTML = `<div class="fs-fallback">Kein PDF hinterlegt.</div>`; return; }
+      if (!window.pdfjsLib) { viewer.innerHTML = `<div class="fs-fallback">PDF.js nicht geladen.</div>`; return; }
+      try {
+        const doc = await pdfjsLib.getDocument({ data: new Uint8Array(pdfRecord.data.slice(0)) }).promise;
+        for (let p = 1; p <= doc.numPages; p++) {
+          const page = await doc.getPage(p);
+          const viewport = page.getViewport({ scale: pdfScale });
+          const canvas = document.createElement("canvas");
+          canvas.width = viewport.width; canvas.height = viewport.height;
+          viewer.appendChild(canvas);
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+        }
+      } catch (err) { viewer.innerHTML = `<div class="fs-fallback">PDF-Fehler: ${escapeHtml(err.message || err)}</div>`; }
+    }
+
+    document.getElementById("pdfInput").onchange = async (e) => {
+      const file = e.target.files[0]; if (!file || !currentId) return;
+      const songId = currentId;
+      const pdfId = "pdf-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+      const buf = await file.arrayBuffer();
+      await cachePdfArrayBuffer(pdfId, file.name, buf);
+      const entry = { id: pdfId, category: document.getElementById("pdfCategory").value, label: document.getElementById("pdfLabel").value.trim(), name: file.name, size: file.size || 0, cloudPath: null };
+      state.pdfs[songId] = songPdfs(songId); state.pdfs[songId].push(entry); currentPdfId = pdfId;
+      document.getElementById("pdfLabel").value = "";
+      saveState(); renderPdfList(songId);
+      if (typeof window.lowoxyUploadPdf === "function" && navigator.onLine) {
+        try { entry.cloudPath = await window.lowoxyUploadPdf(songId, file); saveState(); renderPdfList(songId); document.getElementById("pdfFeedback").textContent = "Gespeichert & Cloud OK"; }
+        catch { document.getElementById("pdfFeedback").textContent = "Lokal OK, Cloud-Fehler"; }
+      }
+      e.target.value = "";
+    };
+
+    document.getElementById("btnExport").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+      a.download = "lowoxy.json"; a.click();
+    };
+    document.getElementById("btnImport").onclick = () => document.getElementById("importFile").click();
+    document.getElementById("importFile").onchange = async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      state = JSON.parse(await file.text());
+      state.pdfs = state.pdfs || {}; state.notes = state.notes || {};
+      state.songs = (state.songs || []).map(s => {
+        const migrated = migrateSongFields(s);
+        const localSeq = loadLocalSequencer(migrated.id);
+        if (!migrated.sequencer && localSeq) migrated.sequencer = localSeq;
+        if (migrated.sequencer) saveLocalSequencer(migrated.id, migrated.sequencer);
+        return migrated;
+      });
+      state.settings = Object.assign({ autoHideHeader: true, compactBadges: false, listSpacing: "comfortable" }, state.settings || {});
+      if (!PROFILES.includes(state.member)) state.member = PROFILES[0];
+      currentId = state.songs[0]?.id || null; expandedId = null;
+      saveState(); renderAll();
+      document.getElementById("profileMenu").classList.remove("open");
+    };
+
+    /* ===== STEP TAB GENERATOR ===== */
+    const SECTIONS = ["Intro", "Verse", "Chorus", "Bridge", "Solo", "Outro"];
+    const STEP_COUNTS = [4, 8, 16];
+    const BAR_MULTS = [1, 2, 4];
+    let activeStep = 0, tgLastSnapshot = null;
+
+    function defaultStringsForSong(song, instrument) {
+      if (instrument === "guitar") return "e|B|G|D|A|E";
+      const parts = (song?.tuning || "E A D G").trim().split(/[|\s,]+/).filter(Boolean);
+      return parts.length >= 3 ? parts.slice().reverse().join("|") : "G|D|A|E";
+    }
+    function parseStringLabels(raw, instrument) {
+      const labels = (raw || "").split(/[|\s,]+/).map(x => x.trim()).filter(Boolean);
+      return labels.length ? labels : (instrument === "guitar" ? ["e","B","G","D","A","E"] : ["G","D","A","E"]);
+    }
+    const LOCAL_SEQ_PREFIX = "lowoxy_sequencer_v1::";
+
+    function loadLocalSequencer(songId) {
+      try {
+        const raw = localStorage.getItem(LOCAL_SEQ_PREFIX + songId);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    }
+
+    function saveLocalSequencer(songId, seq) {
+      try {
+        localStorage.setItem(LOCAL_SEQ_PREFIX + songId, JSON.stringify(seq));
+      } catch (e) {}
+    }
+
+    function saveStateLocalOnly() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const s = currentSong();
+        if (s && s.sequencer) saveLocalSequencer(s.id, s.sequencer);
+        const st = document.getElementById("tgStatus");
+        if (st) st.textContent = "Lokal gespeichert (ohne Cloud)";
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function ensureSongSequencer(song) {
+      const cached = loadLocalSequencer(song.id);
+      if (cached && (!song.sequencer || Object.keys(cached.sections || {}).length > 0)) {
+        song.sequencer = cached;
+      }
+      song.sequencer = song.sequencer || { instrument: "bass", strings: "", sections: {}, sectionSteps: {}, sectionMult: {}, output: "" };
+      song.sequencer = song.sequencer || { instrument: "bass", strings: "", sections: {}, sectionSteps: {}, sectionMult: {}, output: "" };
+      song.sequencer.sectionSteps = song.sequencer.sectionSteps || {};
+      song.sequencer.sectionMult = song.sequencer.sectionMult || {};
+      if (!song.sequencer.strings) song.sequencer.strings = defaultStringsForSong(song, song.sequencer.instrument || "bass");
+      const labels = parseStringLabels(song.sequencer.strings, song.sequencer.instrument || "bass");
+      SECTIONS.forEach(sec => {
+        const base = STEP_COUNTS.includes(Number(song.sequencer.sectionSteps[sec])) ? Number(song.sequencer.sectionSteps[sec]) : 16;
+        const mult = BAR_MULTS.includes(Number(song.sequencer.sectionMult[sec])) ? Number(song.sequencer.sectionMult[sec]) : 1;
+        song.sequencer.sectionSteps[sec] = base; song.sequencer.sectionMult[sec] = mult;
+        const steps = base * mult;
+        const rows = song.sequencer.sections[sec];
+        if (!Array.isArray(rows) || rows.length !== labels.length) song.sequencer.sections[sec] = labels.map(() => Array(steps).fill(null));
+        else song.sequencer.sections[sec] = rows.map(r => { const a = Array.isArray(r) ? r.slice(0, steps) : []; while (a.length < steps) a.push(null); return a; });
+      });
+      return song.sequencer;
+    }
+    function initSequencerForSong(song) {
+      const seq = ensureSongSequencer(song);
+      document.getElementById("tgSongSubtitle").textContent = `Song: ${song.title} (${song.artist || "Low Oxygen"}) · Nur lokal (kein Cloud-Sync)`;
+      document.getElementById("tgInstrument").value = seq.instrument || "bass";
+      document.getElementById("tgStrings").value = seq.strings;
+      document.getElementById("tgOutput").value = seq.output || "";
+      activeStep = 0; renderStepGenerator();
+    }
+    function renderStepGenerator() {
+      const s = currentSong(); if (!s) return;
+      const seq = ensureSongSequencer(s);
+      const sec = document.getElementById("tgSection").value || "Verse";
+      const base = seq.sectionSteps[sec], mult = seq.sectionMult[sec], stepCount = base * mult;
+      if (activeStep >= stepCount) activeStep = 0;
+      document.querySelectorAll("#stepLenGroup .sg-len-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.steps) === base));
+      document.querySelectorAll("#barMultGroup .sg-mult-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.mult) === mult));
+      const labels = parseStringLabels(document.getElementById("tgStrings").value, seq.instrument);
+      const rows = seq.sections[sec];
+      const bar = document.getElementById("sgStepsBar"); bar.innerHTML = "";
+      for (let c = 0; c < stepCount; c++) {
+        const activeNotes = labels.map((l, r) => rows[r]?.[c] != null ? `${l}${rows[r][c]}` : null).filter(Boolean);
+        const btn = document.createElement("button"); btn.type = "button";
+        btn.className = "sg-step-pill" + (c === activeStep ? " active" : "");
+        btn.innerHTML = `<strong>S${c+1}</strong><span>${activeNotes[0] || "·"}</span>`;
+        btn.onclick = () => { activeStep = c; renderStepGenerator(); };
+        bar.appendChild(btn);
+      }
+      const board = document.getElementById("sgBoardGrid"); board.innerHTML = "";
+      const hdr = document.createElement("div"); hdr.className = "sg-board-hdr";
+      hdr.innerHTML = `<div>S</div><div>0</div>` + Array.from({ length: 12 }, (_, i) => `<div>${i+1}</div>`).join("");
+      board.appendChild(hdr);
+      labels.forEach((lbl, rIdx) => {
+        const rowEl = document.createElement("div"); rowEl.className = "sg-string-row";
+        rowEl.innerHTML = `<div class="sg-s-lbl">${escapeHtml(lbl)}</div>`;
+        const curVal = rows[rIdx]?.[activeStep] ?? null;
+        for (let fret = 0; fret <= 12; fret++) {
+          const fStr = String(fret);
+          const btn = document.createElement("button"); btn.type = "button";
+          btn.className = "sg-fret-btn" + (fret === 0 ? " open" : "") + (curVal === fStr ? " selected" : "");
+          btn.textContent = fStr;
+          btn.onclick = () => { rows[rIdx][activeStep] = (curVal === fStr) ? null : fStr; saveStateLocalOnly(); renderStepGenerator(); };
+          rowEl.appendChild(btn);
+        }
+        board.appendChild(rowEl);
+      });
+    }
+    function buildAllSectionTabs(song) {
+      const seq = ensureSongSequencer(song);
+      const labels = parseStringLabels(document.getElementById("tgStrings").value, seq.instrument);
+      const blocks = [];
+      SECTIONS.forEach(sec => {
+        const count = seq.sectionSteps[sec] * seq.sectionMult[sec];
+        const rows = seq.sections[sec] || [];
+        if (!rows.some(r => r.slice(0, count).some(v => v != null))) return;
+        const lines = labels.map((lbl, rIdx) => {
+          const cells = (rows[rIdx] || []).slice(0, count).map(v => v == null ? "--" : (String(v).length === 1 ? v + "-" : String(v).slice(0, 2)));
+          const bars = []; for (let i = 0; i < cells.length; i += 4) bars.push(cells.slice(i, i + 4).join(""));
+          return `${lbl.padEnd(2, " ")}|${bars.join("|")}|`;
+        });
+        blocks.push(`[${sec}]\n${lines.join("\n")}`);
+      });
+      return `${song.title} – Tabs\n\n` + (blocks.length ? blocks.join("\n\n") : "(Noch keine Steps gesetzt.)");
+    }
+    document.querySelectorAll("#stepLenGroup .sg-len-btn").forEach(b => b.onclick = () => {
+      const s = currentSong(); if (!s) return;
+      const seq = ensureSongSequencer(s), sec = document.getElementById("tgSection").value;
+      seq.sectionSteps[sec] = Number(b.dataset.steps); ensureSongSequencer(s); saveStateLocalOnly(); renderStepGenerator();
+    });
+    document.querySelectorAll("#barMultGroup .sg-mult-btn").forEach(b => b.onclick = () => {
+      const s = currentSong(); if (!s) return;
+      const seq = ensureSongSequencer(s), sec = document.getElementById("tgSection").value;
+      seq.sectionMult[sec] = Number(b.dataset.mult); ensureSongSequencer(s); saveStateLocalOnly(); renderStepGenerator();
+    });
+    document.getElementById("sgClearStep").onclick = () => {
+      const s = currentSong(); if (!s) return;
+      const sec = document.getElementById("tgSection").value;
+      ensureSongSequencer(s).sections[sec].forEach(r => { if (r && activeStep < r.length) r[activeStep] = null; });
+      saveStateLocalOnly(); renderStepGenerator();
+    };
+    document.getElementById("tgClearSection").onclick = () => {
+      const s = currentSong(); if (!s) return;
+      const seq = ensureSongSequencer(s), sec = document.getElementById("tgSection").value;
+      const labels = parseStringLabels(document.getElementById("tgStrings").value, seq.instrument);
+      seq.sections[sec] = labels.map(() => Array(seq.sectionSteps[sec] * seq.sectionMult[sec]).fill(null));
+      saveStateLocalOnly(); renderStepGenerator();
+    };
+    document.getElementById("tgInstrument").onchange = (e) => {
+      const s = currentSong(); if (!s) return;
+      const seq = ensureSongSequencer(s); seq.instrument = e.target.value; seq.strings = defaultStringsForSong(s, seq.instrument); seq.sections = {};
+      document.getElementById("tgStrings").value = seq.strings; ensureSongSequencer(s); saveStateLocalOnly(); renderStepGenerator();
+    };
+    document.getElementById("tgSection").onchange = () => { activeStep = 0; renderStepGenerator(); };
+    document.getElementById("tgGenerate").onclick = () => {
+      const s = currentSong(); if (!s) return;
+      const t = buildAllSectionTabs(s); ensureSongSequencer(s).output = t;
+      document.getElementById("tgOutput").value = t; saveStateLocalOnly();
+    };
+    document.getElementById("tgCopy").onclick = async () => { try { await navigator.clipboard.writeText(document.getElementById("tgOutput").value); } catch {} };
+    document.getElementById("tgSaveToSong").onclick = () => {
+      const s = currentSong(); if (!s) return;
+      ensureSongSequencer(s).output = document.getElementById("tgOutput").value; saveStateLocalOnly();
+      document.getElementById("tgStatus").textContent = "Gespeichert";
+    };
+    document.getElementById("tgDeleteAll").onclick = () => {
+      const s = currentSong(); if (!s) return;
+      const seq = ensureSongSequencer(s); tgLastSnapshot = JSON.stringify(seq);
+      seq.sections = {}; seq.output = ""; ensureSongSequencer(s);
+      document.getElementById("tgOutput").value = ""; saveStateLocalOnly(); renderStepGenerator();
+    };
+    document.getElementById("tgUndo").onclick = () => {
+      const s = currentSong(); if (!s || !tgLastSnapshot) return;
+      s.sequencer = JSON.parse(tgLastSnapshot); tgLastSnapshot = null;
+      document.getElementById("tgOutput").value = s.sequencer.output || ""; saveStateLocalOnly(); renderStepGenerator();
+    };
+
+    renderAll();
+  </script>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    const SUPABASE_URL = 'https://opspiottvecjpdlqthhn.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_bC52RHFF3F0v7xcXhhtOxw_Dti-NHRj';
+    const BUCKET = 'pdfs';
+
+    window.lowoxyCloud = createClient(SUPABASE_URL, SUPABASE_KEY);
+    window.lowoxyBucket = BUCKET;
+
+    window.lowoxyUploadPdf = async function (songId, file) {
+      if (!navigator.onLine) throw new Error('Offline');
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `${songId}/${Date.now()}_${safeName}`;
+      const { error } = await window.lowoxyCloud.storage.from(BUCKET).upload(path, file, { contentType: 'application/pdf', upsert: false });
+      if (error) throw error;
+      return path;
+    };
+
+    if (typeof window.lowoxyInitCloudSync === 'function') window.lowoxyInitCloudSync();
+  </script>
+</body>
+</html>
